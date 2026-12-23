@@ -1,0 +1,355 @@
+import { z } from "zod";
+import type { Db } from "./db.ts";
+import { TF } from "../lib/timeframes.ts";
+import type { Basis } from "../lib/revenue.ts";
+import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Overview, type Point, type Series, type Timeframe } from "../lib/types.ts";
+
+export const explorerParams = z.object({
+  q: z.string().trim().max(80).default(""),
+  tier: z.enum(["all", "live", "zero", "dormant", "dead", "low", "mid", "high"]).default("all"),
+  like: z.coerce.number().int().min(0).max(100).default(0),
+  age: z.enum(["any", "new", "30d", "1y", "old"]).default("any"),
+  upd: z.enum(["any", "7d", "30d", "90d", "stale"]).default("any"),
+  fmt: z.enum(["any", "s", "m", "l"]).default("any"),
+  genre: z.string().max(60).default(""),
+  creator: z.string().regex(/^((User|Group):\d{1,15})?$/).default(""),
+  tf: z.enum(TIMEFRAMES).default("24h"),
+  sort: z.enum(["playing", "delta", "visits", "vday", "revenue", "rating", "age", "updated", "name"]).default("playing"),
+  dir: z.enum(["asc", "desc"]).default("desc"),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type ExplorerParams = z.infer<typeof explorerParams>;
+
+// Nelle prime 24 ore di raccolta si confronta con la lettura più vecchia disponibile, e la riga dice da quando.
+const SHORT = "s.d_24h IS NULL AND s.base_at > now() - interval '30 hours'";
+const DELTA: Record<Timeframe, string> = {
+  "24h": `CASE WHEN ${SHORT} THEN s.d_base ELSE s.d_24h END`, "7d": "s.d_7d", "30d": "s.d_30d", "6m": "s.d_6m", "12m": "s.d_12m", ALL: "s.d_all",
+};
+const deltaCols = (tf: Timeframe) => `${DELTA[tf]} AS delta, ${tf === "24h" ? `CASE WHEN ${SHORT} THEN s.base_at END` : "NULL::timestamptz"} AS delta_from`;
+const DORMANT = `s.playing=0 AND s.first_sample_at < now() - interval '7 days' AND (s.last_active_at IS NULL OR s.last_active_at < now() - interval '7 days')`;
+const DEAD = `s.playing=0 AND s.first_sample_at < now() - interval '30 days' AND (s.last_active_at IS NULL OR s.last_active_at < now() - interval '30 days') AND u.updated_at < now() - interval '180 days'`;
+const TIER_SQL = {
+  live: "s.playing > 0", zero: "s.playing=0", dormant: DORMANT, dead: DEAD,
+  low: "s.playing BETWEEN 1 AND 999", mid: "s.playing BETWEEN 1000 AND 9999", high: "s.playing >= 10000",
+};
+const AGE_SQL = {
+  new: "u.created_at > now() - interval '30 days'", "30d": "u.created_at BETWEEN now() - interval '1 year' AND now() - interval '30 days'",
+  "1y": "u.created_at BETWEEN now() - interval '3 years' AND now() - interval '1 year'", old: "u.created_at < now() - interval '3 years'",
+};
+const UPD_SQL = {
+  "7d": "u.updated_at > now() - interval '7 days'", "30d": "u.updated_at > now() - interval '30 days'",
+  "90d": "u.updated_at > now() - interval '90 days'", stale: "u.updated_at < now() - interval '180 days'",
+};
+const FMT_SQL = { s: "u.max_players <= 10", m: "u.max_players BETWEEN 11 AND 30", l: "u.max_players > 30" };
+
+const COLS = `u.universe_id, u.root_place_id, u.name, u.creator_name, u.icon_url, u.genre, u.genre_l2, u.max_players, u.price, u.favorites, u.created_at, u.updated_at,
+  s.playing, s.visits, s.visits_day, s.last_sync_at, s.first_sample_at, s.like_ratio, s.avg24, s.peak_all, s.rev_low, s.rev_mid, s.rev_high, s.rev_conf, s.rev_factor, p.median,
+  CASE WHEN s.playing IS NULL THEN 'unknown' WHEN ${DEAD} THEN 'dead' WHEN ${DORMANT} THEN 'dormant' WHEN s.playing=0 THEN 'zero' ELSE 'live' END AS activity`;
+const FROM = "FROM universe_stats s JOIN universes u USING (universe_id) LEFT JOIN stores p USING (universe_id)";
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
+const text = (v: unknown) => (v as string | null) || null;
+function toRow(r: Record<string, unknown>): ExplorerRow {
+  return {
+    id: Number(r.universe_id), placeId: num(r.root_place_id), name: text(r.name) ?? `Game ${r.universe_id}`, creator: text(r.creator_name),
+    icon: text(r.icon_url), genre: text(r.genre), sub: text(r.genre_l2), maxPlayers: num(r.max_players), price: num(r.price), favorites: num(r.favorites),
+    createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), firstSampleAt: iso(r.first_sample_at), lastSyncAt: iso(r.last_sync_at),
+    playing: num(r.playing), visits: num(r.visits), visitsDay: num(r.visits_day), like: num(r.like_ratio), avg24: num(r.avg24), peak: num(r.peak_all),
+    delta: num(r.delta), deltaFrom: iso(r.delta_from), activity: r.activity as Activity,
+    rev: r.rev_mid === null ? null : { low: Number(r.rev_low), mid: Number(r.rev_mid), high: Number(r.rev_high), basis: Number(r.rev_conf) as Basis, factor: num(r.rev_factor) },
+    passMedian: num(r.median), spark: [],
+  };
+}
+
+async function attachSparks(db: Db, rows: ExplorerRow[], tf: Timeframe) {
+  if (!rows.length) return;
+  const { table, sec, n } = TF[tf].spark;
+  const now = Math.floor(Date.now() / 1000);
+  // L'ultimo intervallo è quello in corso, allineato al bucket della tabella sorgente.
+  const unit = table === "ccu_1d" ? 86_400 : table === "ccu_1h" ? 3600 : sec;
+  const raw = table === "samples", col = raw ? "ts" : "bucket";
+  const end = Math.floor(now / unit) * unit + unit;
+  const start = end - n * sec;
+  const pts = await db.query<{ universe_id: number; i: number; v: number }>(
+    `SELECT universe_id, floor((extract(epoch FROM ${col})::float8 - $2::float8) / $3::float8)::int AS i, ${raw ? "avg(playing)" : "(sum(sum)/sum(n))"}::float8 AS v
+     FROM ${table} WHERE universe_id IN (SELECT x::bigint FROM jsonb_array_elements_text($1::jsonb) x) AND ${col} >= to_timestamp($2::float8)
+     GROUP BY 1, 2`, [JSON.stringify(rows.map((r) => r.id)), start, sec]);
+  const byId = new Map(rows.map((r) => [r.id, (r.spark = Array<number | null>(n).fill(null))]));
+  for (const p of pts) if (p.i >= 0 && p.i < n) byId.get(Number(p.universe_id))![p.i] = Number(p.v);
+  // Stessa scala temporale per tutte le righe, a partire dallo storico più vecchio della pagina.
+  const from = pts.reduce((m, p) => Math.min(m, Math.max(0, p.i)), n - 2);
+  for (const r of rows) r.spark = r.spark.slice(from);
+}
+
+function select(p: ExplorerParams) {
+  const where: string[] = ["u.gone_at IS NULL"];
+  const args: unknown[] = [];
+  const arg = (v: unknown) => `$${args.push(v)}`;
+  if (p.q) {
+    const id = /^\d{4,}$/.test(p.q) ? arg(p.q) : null;
+    const like = arg(`%${p.q.replace(/[\\%_]/g, "\\$&")}%`);
+    where.push(`(u.name ILIKE ${like} OR u.creator_name ILIKE ${like}${id ? ` OR u.universe_id=${id}::bigint OR u.root_place_id=${id}::bigint` : ""})`);
+  } else where.push("s.playing IS NOT NULL"); // senza ricerca, i giochi mai campionati stanno nel contatore "in attesa"
+  if (p.tier !== "all") where.push(TIER_SQL[p.tier]);
+  if (p.like) where.push(`s.like_ratio >= ${arg(p.like)}::int`);
+  if (p.age !== "any") where.push(AGE_SQL[p.age]);
+  if (p.upd !== "any") where.push(UPD_SQL[p.upd]);
+  if (p.fmt !== "any") where.push(FMT_SQL[p.fmt]);
+  if (p.creator) { const [type, id] = p.creator.split(":"); where.push(`u.creator_type = ${arg(type)}::text AND u.creator_id = ${arg(id)}::bigint`); }
+  if (p.genre) where.push(`u.genre = ${arg(p.genre)}::text`);
+  const cond = where.join(" AND ");
+  const delta = DELTA[p.tf];
+  const col = { playing: "s.playing", delta, visits: "s.visits", vday: "s.visits_day", revenue: "s.rev_mid", rating: "s.like_ratio", age: "u.created_at", updated: "u.updated_at", name: "lower(u.name)" }[p.sort];
+  return { cond, args, arg, order: `${col} ${p.dir === "asc" ? "ASC" : "DESC"} NULLS LAST, s.universe_id` };
+}
+
+export async function explorer(db: Db, p: ExplorerParams): Promise<ExplorerPage> {
+  const { cond, args, arg, order } = select(p), filterArgs = [...args];
+  const [rows, count] = await Promise.all([
+    db.query(`SELECT ${COLS}, ${deltaCols(p.tf)} ${FROM} WHERE ${cond} ORDER BY ${order} LIMIT ${arg(p.limit)} OFFSET ${arg(p.offset)}`, args),
+    db.query<{ n: number }>(`SELECT count(*)::int AS n ${FROM} WHERE ${cond}`, filterArgs),
+  ]);
+  const out = rows.map(toRow);
+  await attachSparks(db, out, p.tf);
+  const total = Number(count[0]?.n ?? 0);
+  return { rows: out, total, nextOffset: p.offset + out.length < total && out.length ? p.offset + out.length : null };
+}
+
+/** Le stesse righe dell'elenco, fino a 5.000, per un foglio di calcolo. */
+export async function exportCsv(db: Db, p: ExplorerParams): Promise<string> {
+  const { cond, args, order } = select(p);
+  const rows = (await db.query(`SELECT ${COLS}, ${deltaCols(p.tf)} ${FROM} WHERE ${cond} ORDER BY ${order} LIMIT 5000`, args)).map(toRow);
+  const cell = (v: string | number | null) => {
+    if (v === null) return "";
+    if (typeof v === "number") return String(Math.round(v * 100) / 100);
+    return `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`; // un nome che inizia con "=" non deve diventare una formula
+  };
+  const head = ["universe_id", "name", "creator", "genre", "subgenre", "players", `change_${p.tf.toLowerCase()}_pct`, "visits_total", "visits_per_day", "like_pct", "favorites", "est_revenue_day_usd_low", "est_revenue_day_usd_mid", "est_revenue_day_usd_high", "created", "updated", "last_read", "roblox_url"];
+  const body = rows.map((r) => [r.id, r.name, r.creator, r.genre, r.sub, r.playing, r.delta, r.visits, r.visitsDay, r.like, r.favorites, r.rev?.low ?? null, r.rev?.mid ?? null, r.rev?.high ?? null, r.createdAt, r.updatedAt, r.lastSyncAt, r.placeId ? `https://www.roblox.com/games/${r.placeId}` : null].map(cell).join(","));
+  return `\ufeff${[head.join(","), ...body].join("\r\n")}\r\n`;
+}
+
+export const mapParams = z.object({ by: z.enum(["playing", "revenue", "visits"]).default("playing"), genre: z.string().max(60).default("") });
+/** I 120 giochi più grandi per la metrica scelta, con solo ciò che serve a disegnare la mappa. */
+export async function mapGames(db: Db, p: z.infer<typeof mapParams>): Promise<MapGame[]> {
+  const col = { playing: "s.playing", revenue: "s.rev_mid", visits: "s.visits_day" }[p.by];
+  const rows = await db.query<Record<string, string | number | null>>(
+    `SELECT u.universe_id, u.name, u.icon_url, u.genre, s.playing, s.visits_day, s.rev_mid, ${DELTA["24h"]} AS delta ${FROM}
+     WHERE u.gone_at IS NULL AND ${col} > 0 AND ($1::text = '' OR u.genre = $1::text) ORDER BY ${col} DESC LIMIT 120`, [p.genre]);
+  return rows.map((r) => ({ id: Number(r.universe_id), name: text(r.name) ?? `Game ${r.universe_id}`, icon: text(r.icon_url), genre: text(r.genre), playing: Number(r.playing ?? 0), visitsDay: Number(r.visits_day ?? 0), rev: Number(r.rev_mid ?? 0), delta: num(r.delta) }));
+}
+
+/** Domanda e concorrenza per genere o sottogenere. "Nuovi" sono i giochi usciti negli ultimi 12 mesi. */
+export async function genreStats(db: Db, by: "genre" | "sub"): Promise<GenreRow[]> {
+  const rows = await db.query<Record<string, string | number | null>>(
+    `WITH g AS (
+       SELECT ${by === "sub" ? "u.genre_l2" : "u.genre"} AS name, s.playing, s.rev_mid, p.median, u.created_at > now() - interval '1 year' AS fresh,
+         row_number() OVER (PARTITION BY ${by === "sub" ? "u.genre_l2" : "u.genre"} ORDER BY s.playing DESC) AS pos ${FROM} WHERE u.gone_at IS NULL AND s.playing IS NOT NULL)
+     SELECT name, count(*)::int AS games, count(*) FILTER (WHERE playing >= 10)::int AS active, count(*) FILTER (WHERE playing >= 1000)::int AS hits, sum(playing)::float8 AS playing, COALESCE(sum(rev_mid),0)::float8 AS rev,
+       COALESCE(sum(playing) FILTER (WHERE pos <= 3),0)::float8 AS top3, COALESCE(sum(playing) FILTER (WHERE fresh),0)::float8 AS fresh, count(*) FILTER (WHERE fresh AND playing >= 1000)::int AS new_hits,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY median) FILTER (WHERE playing >= 100)::float8 AS median
+     FROM g WHERE name IS NOT NULL AND name <> '' GROUP BY 1 HAVING count(*) >= 20 AND sum(playing) > 0 ORDER BY sum(playing) DESC`);
+  return rows.map((r) => ({
+    name: String(r.name), games: Number(r.games), active: Number(r.active), hits: Number(r.hits), playing: Number(r.playing), rev: Number(r.rev),
+    topShare: Number(r.top3) / Number(r.playing) * 100, newShare: Number(r.fresh) / Number(r.playing) * 100, newHits: Number(r.new_hits), passMedian: num(r.median),
+  }));
+}
+
+/** Giochi veri con una stima vicina alla cifra data, per dare un metro al calcolatore. */
+export async function nearRevenue(db: Db, usd: number): Promise<ExplorerRow[]> {
+  const rows = (await db.query(`SELECT ${COLS}, ${deltaCols("24h")} ${FROM} WHERE u.gone_at IS NULL AND s.rev_mid > 0.01 AND s.playing > 0 ORDER BY abs(ln(s.rev_mid) - ln($1::float8)), s.universe_id LIMIT 5`, [usd])).map(toRow);
+  await attachSparks(db, rows, "24h");
+  return rows.sort((a, b) => b.rev!.mid - a.rev!.mid);
+}
+
+export const idList = z.string().max(4000).regex(/^\d{1,15}(,\d{1,15})*$/).transform((s) => [...new Set(s.split(",").map(Number))].slice(0, 200));
+
+export const creatorParams = z.object({
+  q: z.string().trim().max(80).default(""), sort: z.enum(["playing", "revenue", "visits", "games"]).default("playing"),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0), limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+/** Classifica dei creator: somma dei loro giochi nel catalogo. */
+export async function creators(db: Db, p: z.infer<typeof creatorParams>): Promise<CreatorPage> {
+  const by = { playing: "playing", revenue: "mid", visits: "visits", games: "games" }[p.sort];
+  const rows = await db.query<Record<string, string | number | null>>(
+    `WITH c AS (
+       SELECT u.creator_type, u.creator_id, max(u.creator_name) AS name, count(*)::int AS games, COALESCE(sum(s.playing),0)::float8 AS playing, COALESCE(sum(s.visits_day),0)::float8 AS visits,
+         COALESCE(sum(s.rev_low),0)::float8 AS low, COALESCE(sum(s.rev_mid),0)::float8 AS mid, COALESCE(sum(s.rev_high),0)::float8 AS high, (array_agg(u.universe_id ORDER BY s.playing DESC))[1] AS top
+       FROM universes u JOIN universe_stats s USING (universe_id)
+       WHERE u.gone_at IS NULL AND s.playing IS NOT NULL AND u.creator_id IS NOT NULL AND u.creator_name IS NOT NULL AND ($1::text = '' OR u.creator_name ILIKE $2) GROUP BY 1, 2)
+     SELECT c.*, count(*) OVER ()::int AS total, t.name AS top_name, t.icon_url AS top_icon FROM c JOIN universes t ON t.universe_id=c.top
+     ORDER BY ${by} DESC, playing DESC, creator_id LIMIT $3 OFFSET $4`, [p.q, `%${p.q.replace(/[\\%_]/g, "\\$&")}%`, p.limit, p.offset]);
+  const total = Number(rows[0]?.total ?? 0);
+  return {
+    total, nextOffset: p.offset + rows.length < total && rows.length ? p.offset + rows.length : null,
+    rows: rows.map((r) => ({ id: Number(r.creator_id), type: r.creator_type as "User" | "Group", name: String(r.name), games: Number(r.games), playing: Number(r.playing), visitsDay: Number(r.visits),
+      rev: { low: Number(r.low), mid: Number(r.mid), high: Number(r.high) }, top: { id: Number(r.top), name: text(r.top_name) ?? `Game ${r.top}`, icon: text(r.top_icon) } })),
+  };
+}
+
+/** Cosa è successo ai giochi indicati negli ultimi 14 giorni: aggiornamenti, boom, cambi di nome e di listino. */
+export async function activity(db: Db, ids: number[]): Promise<ActivityRow[]> {
+  const rows = await db.query<{ at: string; id: number; game: string; kind: ActivityRow["kind"]; item: string | null; payload: Record<string, unknown> | null; old_price: number | null; new_price: number | null }>(
+    `WITH ids AS (SELECT x::bigint AS id FROM jsonb_array_elements_text($1::jsonb) x)
+     SELECT a.*, u.name AS game FROM (
+       SELECT ts AS at, universe_id AS id, kind, NULL::text AS item, payload, NULL::bigint AS old_price, NULL::bigint AS new_price FROM events WHERE universe_id IN (SELECT id FROM ids) AND ts > now() - interval '14 days'
+       UNION ALL SELECT at, universe_id, change, name, NULL::jsonb, old_price, new_price FROM item_changes WHERE universe_id IN (SELECT id FROM ids) AND at > now() - interval '14 days'
+     ) a JOIN universes u ON u.universe_id=a.id ORDER BY a.at DESC LIMIT 80`, [JSON.stringify(ids)]);
+  return rows.map((r) => ({
+    at: iso(r.at)!, id: Number(r.id), game: r.game, kind: r.kind, item: r.item,
+    from: r.kind === "rename" ? String(r.payload?.from ?? "") : num(r.old_price), to: r.kind === "rename" ? String(r.payload?.to ?? "") : r.kind === "breakout" ? num(r.payload?.playing) : num(r.new_price),
+  }));
+}
+
+export async function gamesByIds(db: Db, ids: number[], tf: Timeframe): Promise<ExplorerRow[]> {
+  const rows = await db.query(
+    `SELECT ${COLS}, ${deltaCols(tf)} ${FROM}
+     WHERE u.universe_id IN (SELECT x::bigint FROM jsonb_array_elements_text($1::jsonb) x) ORDER BY s.playing DESC NULLS LAST`, [JSON.stringify(ids)]);
+  const out = rows.map(toRow);
+  await attachSparks(db, out, tf);
+  return out;
+}
+
+export async function series(db: Db, id: number, tf: Timeframe): Promise<Series | null> {
+  const head = (await db.query<{ name: string; first_sample_at: string | null; created_at: string | null }>(
+    `SELECT u.name, s.first_sample_at, u.created_at FROM universes u JOIN universe_stats s USING (universe_id) WHERE u.universe_id=$1`, [id]))[0];
+  if (!head) return null;
+  const spec = TF[tf];
+  const now = Date.now() / 1000;
+  const from = spec.days === null ? 0 : now - spec.days * 86_400;
+  const first = (await db.query<{ t: number | null }>(`SELECT extract(epoch FROM min(bucket))::float8 AS t FROM ccu_1d WHERE universe_id=$1`, [id]))[0]?.t ?? null;
+  // Su ALL, oltre due anni di storico si passa a un punto a settimana.
+  const bucketSec = tf === "ALL" && first !== null && now - first > 730 * 86_400 ? 7 * 86_400 : spec.bucketSec;
+  const raw = spec.table === "samples";
+  const t = raw ? "ts" : "bucket";
+  const agg = raw ? `max(playing) AS max, avg(playing)::float8 AS avg, max(visits) AS v` : `max(h) AS max, (sum(sum)/sum(n))::float8 AS avg, max(visits_last) AS v`;
+  const rows = await db.query<{ t: number; max: number; avg: number; v: number | null }>(
+    `SELECT extract(epoch FROM date_bin(make_interval(secs => $3::float8), ${t}, timestamptz '2001-01-01 00:00:00+00'))::float8 AS t, ${agg}
+     FROM ${spec.table} WHERE universe_id=$1 AND ${t} >= to_timestamp($2::float8) GROUP BY 1 ORDER BY 1`, [id, from, bucketSec]);
+  let prev: number | null = null;
+  const points: Point[] = rows.map((r) => {
+    const v = num(r.v), visits = v !== null && prev !== null ? Math.max(0, v - prev) : null;
+    if (v !== null) prev = v;
+    return { t: Number(r.t), avg: Number(r.avg), max: Number(r.max), visits };
+  });
+  const events = (await db.query<{ t: number; kind: GameEvent["kind"]; payload: Record<string, unknown> }>(
+    `SELECT extract(epoch FROM ts)::float8 AS t, kind, payload FROM events WHERE universe_id=$1 AND ts >= to_timestamp($2::float8) ORDER BY ts DESC LIMIT 200`, [id, from])).reverse();
+  const createdAt = head.created_at ? new Date(head.created_at).getTime() / 1000 : null;
+  return {
+    id, name: head.name, tf, bucketSec, points, events, historyFrom: head.first_sample_at ? new Date(head.first_sample_at).getTime() / 1000 : null,
+    requestedFrom: spec.days === null ? createdAt : createdAt === null ? from : Math.max(from, createdAt),
+  };
+}
+
+export async function overview(db: Db): Promise<Overview> {
+  const [t, state, genres, market] = await Promise.all([
+    db.query<Record<string, number | string | null>>(
+      `SELECT count(*) FILTER (WHERE s.playing IS NOT NULL)::int AS games, count(*) FILTER (WHERE s.playing IS NULL)::int AS pending, COALESCE(sum(s.playing),0)::float8 AS ccu,
+         COALESCE(sum(s.visits_day),0)::float8 AS visits_day, count(DISTINCT u.creator_id)::int AS creators,
+         count(*) FILTER (WHERE ${TIER_SQL.zero})::int AS zero, count(*) FILTER (WHERE ${DORMANT})::int AS dormant, count(*) FILTER (WHERE ${DEAD})::int AS dead,
+         count(*) FILTER (WHERE ${TIER_SQL.low})::int AS low, COALESCE(sum(s.playing) FILTER (WHERE ${TIER_SQL.low}),0)::float8 AS low_ccu,
+         count(*) FILTER (WHERE ${TIER_SQL.mid})::int AS mid, COALESCE(sum(s.playing) FILTER (WHERE ${TIER_SQL.mid}),0)::float8 AS mid_ccu,
+         count(*) FILTER (WHERE ${TIER_SQL.high})::int AS high, COALESCE(sum(s.playing) FILTER (WHERE ${TIER_SQL.high}),0)::float8 AS high_ccu,
+         max(s.last_sync_at) AS last_sync
+       FROM universe_stats s JOIN universes u USING (universe_id) WHERE u.gone_at IS NULL`),
+    db.query<{ key: string; value: Record<string, unknown>; at: string }>(`SELECT key, value, at FROM worker_state WHERE key IN ('source','seed')`),
+    db.query<{ genre: string; games: number; ccu: number; rev: number }>(
+      `SELECT u.genre, count(*)::int AS games, COALESCE(sum(s.playing),0)::float8 AS ccu, COALESCE(sum(s.rev_mid),0)::float8 AS rev
+       FROM universes u JOIN universe_stats s USING (universe_id) WHERE u.genre IS NOT NULL AND u.gone_at IS NULL GROUP BY 1 ORDER BY 3 DESC LIMIT 40`),
+    db.query<{ t: number; ccu: number; games: number }>(`SELECT extract(epoch FROM ts)::float8 AS t, ccu, games FROM market WHERE ts > now() - interval '7 days' ORDER BY ts`),
+  ]);
+  const r = t[0]!;
+  const n = (k: string) => Number(r[k] ?? 0);
+  const source = state.find((s) => s.key === "source"), seed = state.find((s) => s.key === "seed")?.value as { done: number; total: number } | undefined;
+  return {
+    tiers: { zero: { games: n("zero"), ccu: 0 }, low: { games: n("low"), ccu: n("low_ccu") }, mid: { games: n("mid"), ccu: n("mid_ccu") }, high: { games: n("high"), ccu: n("high_ccu") } },
+    dormant: n("dormant"), dead: n("dead"), games: n("games"), pending: n("pending"), ccu: n("ccu"), visitsDay: n("visits_day"), creators: n("creators"),
+    lastSyncAt: iso(r.last_sync), source: source ? { ok: source.value.ok as boolean, message: source.value.message as string, at: iso(source.at)! } : null,
+    seed: seed && seed.done < seed.total ? { done: seed.done, total: seed.total } : null,
+    genres: genres.map((g) => ({ name: g.genre, games: Number(g.games), ccu: Number(g.ccu), rev: Number(g.rev) })),
+    market: market.map((m) => ({ t: Number(m.t), ccu: Number(m.ccu), games: Number(m.games) })),
+  };
+}
+
+/** Le quattro liste della panoramica. */
+export async function home(db: Db): Promise<Home> {
+  const pick = async (where: string, order: string) => {
+    const rows = (await db.query(`SELECT ${COLS}, ${deltaCols("24h")} ${FROM} WHERE u.gone_at IS NULL AND s.playing IS NOT NULL AND ${where} ORDER BY ${order} LIMIT 10`)).map(toRow);
+    await attachSparks(db, rows, "24h");
+    return rows;
+  };
+  const [top, earning, rising, fresh] = await Promise.all([
+    pick("true", "s.playing DESC"), pick("s.rev_mid IS NOT NULL", "s.rev_mid DESC"),
+    pick(`s.playing >= 1000 AND ${DELTA["24h"]} > 0`, `${DELTA["24h"]} DESC`),
+    pick("u.created_at > now() - interval '30 days'", "s.playing DESC"),
+  ]);
+  return { top, earning, rising, fresh };
+}
+
+/** Le classifiche pubblicate da Roblox, con le posizioni originali. */
+export async function chartLists(db: Db): Promise<{ id: string; name: string }[]> {
+  return (await db.query<{ sort_id: string; name: string }>("SELECT sort_id, name FROM chart_lists ORDER BY pos")).map((r) => ({ id: r.sort_id, name: r.name }));
+}
+export async function chart(db: Db, id: string): Promise<ChartList | null> {
+  const head = (await db.query<{ name: string; at: string }>("SELECT name, at FROM chart_lists WHERE sort_id=$1", [id]))[0];
+  if (!head) return null;
+  const raw = await db.query(`SELECT c.rank, ${COLS}, ${deltaCols("24h")} ${FROM} JOIN chart_ranks c USING (universe_id) WHERE c.sort_id=$1 ORDER BY c.rank`, [id]);
+  const rows = raw.map((r) => ({ ...toRow(r), rank: Number(r.rank) }));
+  await attachSparks(db, rows, "24h");
+  return { id, name: head.name, at: iso(head.at)!, rows };
+}
+
+export async function gameDetail(db: Db, id: number, tf: Timeframe): Promise<GameDetail | null> {
+  const game = (await gamesByIds(db, [id], tf))[0];
+  if (!game) return null;
+  const [store, ranks, place, similar] = await Promise.all([
+    db.query<{ passes: [string, number][]; at: string }>("SELECT passes, at FROM stores WHERE universe_id=$1", [id]),
+    db.query<{ sort_id: string; name: string; rank: number }>("SELECT sort_id, l.name, c.rank FROM chart_ranks c JOIN chart_lists l USING (sort_id) WHERE c.universe_id=$1 ORDER BY c.rank, l.pos", [id]),
+    db.query<{ playing: number; revenue: number; games: number }>(
+      `SELECT count(*) FILTER (WHERE s.playing > $1::int)::int + 1 AS playing, count(*) FILTER (WHERE s.rev_mid > $2::float8)::int + 1 AS revenue, count(*)::int AS games
+       FROM universe_stats s JOIN universes u USING (universe_id) WHERE u.gone_at IS NULL AND s.playing IS NOT NULL`, [game.playing ?? 0, game.rev?.mid ?? 0]),
+    // Stesso sottogenere, giocatori più vicini in proporzione.
+    db.query(`SELECT ${COLS}, ${deltaCols("24h")} ${FROM} WHERE u.gone_at IS NULL AND s.playing IS NOT NULL AND u.universe_id<>$1
+         AND ${game.sub ? "u.genre_l2" : "u.genre"} = $2::text ORDER BY abs(ln(s.playing+1) - ln($3::float8+1)), s.universe_id LIMIT 6`, [id, game.sub ?? game.genre ?? "", game.playing ?? 0]),
+  ]);
+  const sim = similar.map(toRow).sort((a, b) => (b.playing ?? 0) - (a.playing ?? 0));
+  await attachSparks(db, sim, "24h");
+  const p = place[0]!;
+  return {
+    game, store: store[0] ? { passes: [...store[0].passes].sort((a, b) => b[1] - a[1]), at: iso(store[0].at)! } : null,
+    ranks: ranks.map((r) => ({ id: r.sort_id, name: r.name, rank: Number(r.rank) })), place: { playing: Number(p.playing), revenue: Number(p.revenue), games: Number(p.games) }, similar: sim,
+  };
+}
+
+export async function gameItems(db: Db, id: number): Promise<Omit<GameItems, "failed">> {
+  const [items, changes, read] = await Promise.all([
+    db.query<{ kind: ShopItem["kind"]; item_id: number; name: string; price: number; created_at: string | null }>(
+      "SELECT kind, item_id, name, price, created_at FROM items WHERE universe_id=$1 AND gone_at IS NULL ORDER BY price DESC, item_id", [id]),
+    db.query<{ at: string; kind: ShopItem["kind"]; item_id: number; name: string; change: ItemChange["change"]; old_price: number | null; new_price: number | null }>(
+      "SELECT * FROM item_changes WHERE universe_id=$1 ORDER BY at DESC, name LIMIT 100", [id]),
+    db.query<{ at: string | null; first_at: string | null }>("SELECT at, first_at FROM item_reads WHERE universe_id=$1", [id]),
+  ]);
+  return {
+    items: items.map((i) => ({ kind: i.kind, id: Number(i.item_id), name: i.name, price: Number(i.price), createdAt: iso(i.created_at) })),
+    changes: changes.map((c) => ({ at: iso(c.at)!, kind: c.kind, id: Number(c.item_id), name: c.name, change: c.change, old: num(c.old_price), now: num(c.new_price) })),
+    at: iso(read[0]?.first_at ? read[0].at : null), since: iso(read[0]?.first_at),
+  };
+}
+
+/** Posizione di un gioco tra i pari: stesso genere e stesso ordine di grandezza di CCU medio. */
+export async function peerBenchmark(db: Db, id: number) {
+  const r = (await db.query<Record<string, number | null>>(
+    `WITH me AS (SELECT u.genre, s.avg24, s.like_ratio, s.d_30d FROM universes u JOIN universe_stats s USING (universe_id) WHERE universe_id=$1),
+     peers AS (SELECT s.avg24, s.like_ratio, s.d_30d FROM universes u JOIN universe_stats s USING (universe_id), me
+       WHERE u.genre IS NOT DISTINCT FROM me.genre AND u.universe_id<>$1 AND u.gone_at IS NULL AND s.avg24 IS NOT NULL
+         AND CASE WHEN COALESCE(me.avg24,0) < 1 THEN s.avg24 < 1 ELSE s.avg24 BETWEEN me.avg24/10 AND me.avg24*10 END)
+     SELECT (SELECT count(*)::int FROM peers) AS n,
+       (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY avg24) FROM peers)::float8 AS ccu_median,
+       (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY like_ratio) FROM peers)::float8 AS like_median,
+       (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY d_30d) FROM peers)::float8 AS d30_median,
+       me.avg24, me.like_ratio, me.d_30d FROM me`, [id]))[0];
+  if (!r) return null;
+  return { peers: Number(r.n), ccu: { me: num(r.avg24), median: num(r.ccu_median) }, like: { me: num(r.like_ratio), median: num(r.like_median) }, d30: { me: num(r.d_30d), median: num(r.d30_median) } };
+}

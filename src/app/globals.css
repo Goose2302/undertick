@@ -1,0 +1,90 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter/index.css";
+
+@theme {
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+  --color-ground: #07080b;
+  --color-panel: #0f1116;
+  --color-raise: #191c24;
+  --color-line: #232733;
+  --color-ink: #f4f6fa;
+  --color-soft: #9aa3b2;
+  --color-accent: #64cefb;
+  --color-up: #45d093;
+  --color-down: #ff7a80;
+  --color-warn: #e6c65c;
+  --animate-rise: rise 220ms cubic-bezier(.2,.8,.3,1);
+  --animate-in: rise 420ms cubic-bezier(.2,.8,.3,1) backwards;
+  --animate-tick-up: tick-up 1.4s ease-out;
+  --animate-tick-down: tick-down 1.4s ease-out;
+  @keyframes rise { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+  @keyframes tick-up { from { color: var(--color-up); text-shadow: 0 0 14px color-mix(in srgb, var(--color-up) 70%, transparent) } }
+  @keyframes tick-down { from { color: var(--color-down); text-shadow: 0 0 14px color-mix(in srgb, var(--color-down) 70%, transparent) } }
+}
+:root { color-scheme: dark; }
+body { background: var(--color-ground); color: var(--color-ink); font-size: 14px; line-height: 1.45; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.panel { position: relative; background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 12px; }
+/* Il bordo del pannello si accende vicino al puntatore. --mx e --my li scrive un solo ascoltatore, in fx.tsx. */
+.panel::before { content: ""; position: absolute; inset: 0; z-index: 2; padding: 1px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 260ms;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0), color-mix(in srgb, var(--color-accent) 75%, transparent), transparent 70%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.panel:hover::before { opacity: 1; }
+/* Luce d'ambiente dietro alle pagine, ferma e molto scura. */
+.ambient { background: radial-gradient(900px 420px at 18% -160px, rgb(58 159 212 / .17), transparent 70%), radial-gradient(760px 380px at 88% -180px, rgb(126 92 214 / .13), transparent 70%); }
+/* All'apertura i blocchi entrano uno dopo l'altro. */
+main > * { animation: var(--animate-in); }
+main > :nth-child(2) { animation-delay: 50ms; } main > :nth-child(3) { animation-delay: 100ms; } main > :nth-child(4) { animation-delay: 150ms; } main > :nth-child(n+5) { animation-delay: 200ms; }
+.skeleton { background: linear-gradient(100deg, var(--color-raise) 35%, #262b37 50%, var(--color-raise) 65%) 0 0 / 240% 100%; animation: sweep 1.5s linear infinite; border-radius: 6px; }
+@keyframes sweep { from { background-position: 120% 0 } to { background-position: -120% 0 } }
+.live-dot { position: relative; } .live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: ping 2.2s ease-out infinite; }
+@keyframes ping { from { opacity: .7; transform: none } 70%, to { opacity: 0; transform: scale(3.2) } }
+/* Stella dei preferiti: scatto della stella e otto scintille. */
+.star-on svg { animation: pop 420ms cubic-bezier(.2,1.6,.4,1); }
+@keyframes pop { from { transform: scale(.4) rotate(-40deg) } }
+.spark { position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; border-radius: 50%; background: var(--color-warn); pointer-events: none; animation: spark 520ms ease-out both; }
+@keyframes spark { from { opacity: 1; transform: rotate(var(--a)) translateX(6px) } to { opacity: 0; transform: rotate(var(--a)) translateX(22px) scale(.3) } }
+dialog.palette { animation: palette 200ms cubic-bezier(.2,.8,.3,1); } dialog.palette::backdrop { background: rgb(4 5 8 / .72); backdrop-filter: blur(5px); animation: fade 200ms; }
+@keyframes palette { from { opacity: 0; transform: translateY(-10px) scale(.98) } } @keyframes fade { from { opacity: 0 } }
+.ctl { min-height: 36px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-panel); padding: 0 12px; transition: background-color 140ms, border-color 140ms, color 140ms, transform 90ms; }
+.ctl:active:not(:disabled, input, select), .seg button:active { transform: scale(.97); }
+.ctl:hover:not(:disabled, [aria-pressed="true"]) { background: var(--color-raise); }
+.ctl[aria-pressed="true"] { background: var(--color-raise); border-color: var(--color-accent); }
+.ctl.primary { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-ground); font-weight: 600; }
+.ctl.primary:hover:not(:disabled) { background: #dfe5ee; }
+/* Scelta tra poche alternative: periodo, metrica. */
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--color-raise); }
+.seg button { min-height: 30px; padding: 0 11px; border-radius: 6px; color: var(--color-soft); transition: background-color 140ms, color 140ms; }
+.seg button:hover { color: var(--color-ink); }
+.seg button[aria-pressed="true"] { background: #333947; color: var(--color-ink); }
+.data { width: 100%; border-collapse: collapse; }
+.data th { font-weight: 500; font-size: 12.5px; color: var(--color-soft); white-space: nowrap; }
+.data td, .data th { padding: 9px 12px; }
+.data tbody tr { border-top: 1px solid var(--color-line); transition: background-color 120ms; }
+.data tbody tr:hover { background: color-mix(in srgb, var(--color-raise) 55%, transparent); }
+@media (pointer: coarse) { .ctl { min-height: 44px; } .seg button { min-height: 38px; } }
+@media (max-width: 640px) { input.ctl, select.ctl { font-size: 16px; } .data td, .data th { padding: 9px 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+/* Effetti di puntatore, copertina e mappa. Con "riduci movimento" restano fermi. */
+.pointer-light { position: fixed; left: 0; top: 0; width: 900px; height: 900px; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 600ms; background: radial-gradient(closest-side, rgb(100 206 251 / .075), transparent); will-change: transform; }
+.press-ring { position: fixed; z-index: 60; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 1.5px solid var(--color-accent); pointer-events: none; animation: press 460ms cubic-bezier(.1,.7,.3,1) both; }
+@keyframes press { from { opacity: .8; transform: scale(.2) } to { opacity: 0; transform: scale(1.7) } }
+.backdrop { position: absolute; inset: -90px -80px -140px -80px; z-index: -1; pointer-events: none; overflow: hidden; mask-image: linear-gradient(to bottom, #000 25%, transparent 92%), linear-gradient(to right, #000 30%, transparent 85%); mask-composite: intersect; }
+.backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(58px) saturate(1.5); opacity: .38; animation: breathe 14s ease-in-out infinite alternate; }
+@keyframes breathe { from { transform: scale(1.05) } to { transform: scale(1.3) translateX(3%) } }
+.tilt { perspective: 500px; display: inline-block; } .tilt > span { position: relative; display: block; border-radius: 14px; overflow: hidden; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 180ms ease-out; box-shadow: 0 12px 34px rgb(0 0 0 / .45); }
+.tilt > span::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 200ms; background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / .5), transparent 55%); mix-blend-mode: soft-light; } .tilt:hover > span::after { opacity: 1; }
+.marquee { overflow: hidden; mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); } .marquee > div { display: flex; width: max-content; animation: slide 70s linear infinite; } .marquee:hover > div, .marquee:focus-within > div { animation-play-state: paused; }
+@keyframes slide { to { transform: translateX(-50%) } }
+.tile { position: absolute; overflow: hidden; border-radius: 6px; transition: left 700ms cubic-bezier(.3,.9,.3,1), top 700ms cubic-bezier(.3,.9,.3,1), width 700ms cubic-bezier(.3,.9,.3,1), height 700ms cubic-bezier(.3,.9,.3,1), background-color 400ms, filter 160ms; }
+.tile:hover, .tile:focus-visible { filter: brightness(1.28); z-index: 2; box-shadow: 0 0 0 2px var(--color-ink); }
+.range { appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer; }
+.range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--color-accent) var(--fill, 50%), var(--color-raise) var(--fill, 50%)); } .range::-moz-range-track { height: 6px; border-radius: 3px; background: var(--color-raise); } .range::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--color-accent); }
+.range::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--color-ink); box-shadow: 0 0 0 4px rgb(100 206 251 / .2); transition: box-shadow 140ms; } .range:active::-webkit-slider-thumb { box-shadow: 0 0 0 9px rgb(100 206 251 / .25); }
+@media (prefers-reduced-motion: reduce) { .marquee { overflow-x: auto; } .marquee > div { animation: none; } }

@@ -1,0 +1,59 @@
+import type { Basis } from "./revenue.ts";
+
+export const TIMEFRAMES = ["24h", "7d", "30d", "6m", "12m", "ALL"] as const;
+export type Timeframe = (typeof TIMEFRAMES)[number];
+export const TIERS = ["zero", "low", "mid", "high"] as const;
+export type Tier = (typeof TIERS)[number];
+
+export type Activity = "live" | "zero" | "dormant" | "dead" | "unknown";
+export type SortKey = "playing" | "delta" | "visits" | "vday" | "revenue" | "rating" | "age" | "updated" | "name";
+
+export interface ExplorerRow {
+  id: number; placeId: number | null; name: string; creator: string | null; icon: string | null;
+  genre: string | null; sub: string | null; maxPlayers: number | null; price: number | null; favorites: number | null;
+  createdAt: string | null; updatedAt: string | null; firstSampleAt: string | null; lastSyncAt: string | null;
+  playing: number | null; visits: number | null; visitsDay: number | null; like: number | null; avg24: number | null; peak: number | null;
+  /** deltaFrom è valorizzato quando il confronto parte da meno di un giorno fa. */
+  delta: number | null; deltaFrom: string | null; activity: Activity;
+  rev: { low: number; mid: number; high: number; basis: Basis; factor: number | null } | null; // USD al giorno
+  passMedian: number | null;
+  spark: (number | null)[];
+}
+export interface ExplorerPage { rows: ExplorerRow[]; total: number; nextOffset: number | null }
+
+export interface Point { t: number; avg: number; max: number; visits: number | null }
+export interface GameEvent { t: number; kind: "update" | "breakout" | "rename"; payload: Record<string, unknown> }
+export interface Series { id: number; name: string; tf: Timeframe; bucketSec: number; points: Point[]; events: GameEvent[]; requestedFrom: number | null; historyFrom: number | null }
+
+export interface GameDetail {
+  game: ExplorerRow;
+  store: { passes: [name: string, price: number][]; at: string } | null;
+  ranks: { id: string; name: string; rank: number }[];
+  place: { playing: number; revenue: number; games: number };
+  similar: ExplorerRow[];
+}
+export interface ShopItem { kind: "pass" | "product"; id: number; name: string; price: number; createdAt: string | null }
+export interface ItemChange { at: string; kind: ShopItem["kind"]; id: number; name: string; change: "new" | "price" | "gone"; old: number | null; now: number | null }
+export interface GameItems { items: ShopItem[]; changes: ItemChange[]; at: string | null; since: string | null; failed: boolean }
+export interface CreatorRow { id: number; type: "User" | "Group"; name: string; games: number; playing: number; visitsDay: number; rev: { low: number; mid: number; high: number }; top: { id: number; name: string; icon: string | null } }
+export interface CreatorPage { rows: CreatorRow[]; total: number; nextOffset: number | null }
+export interface ActivityRow { at: string; id: number; game: string; kind: "update" | "breakout" | "rename" | "new" | "price" | "gone"; item: string | null; from: number | string | null; to: number | string | null }
+export interface MapGame { id: number; name: string; icon: string | null; genre: string | null; playing: number; visitsDay: number; rev: number; delta: number | null }
+/** Un genere visto da chi deve decidere cosa costruire. */
+export interface GenreRow { name: string; games: number; active: number; hits: number; playing: number; rev: number; topShare: number; newShare: number; newHits: number; passMedian: number | null }
+export interface ChartList { id: string; name: string; at: string; rows: (ExplorerRow & { rank: number })[] }
+
+export interface Overview {
+  tiers: Record<Tier, { games: number; ccu: number }>;
+  dormant: number; dead: number; games: number; ccu: number; pending: number; visitsDay: number; creators: number;
+  lastSyncAt: string | null;
+  source: { ok: boolean; message: string; at: string } | null;
+  seed: { done: number; total: number } | null; // presente solo durante la prima importazione
+  genres: { name: string; games: number; ccu: number; rev: number }[];
+  market: { t: number; ccu: number; games: number }[];
+}
+export interface Home { top: ExplorerRow[]; earning: ExplorerRow[]; rising: ExplorerRow[]; fresh: ExplorerRow[] }
+
+export type LiveMessage =
+  | { type: "ticks"; at: number; rows: [id: number, playing: number][] }
+  | { type: "breakout"; at: number; id: number; name: string; playing: number; ratio: number };

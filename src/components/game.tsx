@@ -1,0 +1,171 @@
+"use client";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { ExternalLink, Scale, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/api-client";
+import { fmtAge, fmtAgo, fmtCompact, fmtDate, fmtInt, fmtRate, fmtUsd } from "@/lib/format";
+import { useLive } from "@/lib/live-store";
+import { basket, BASIS_LABEL, CONVERSION, DEFAULT_BASKET, DEV_SHARE, DEVEX_RATE, formatFactor } from "@/lib/revenue";
+import { sound } from "@/lib/sound";
+import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type GameDetail, type Series, type Timeframe } from "@/lib/types";
+import { Backdrop, StarButton, Tilt } from "./fx";
+import { rateOf, RealSales, SalesNow, Shop } from "./sales";
+import { Delta, GameIcon, GameName, LoadError, Playing, Revenue, Spark } from "./bits";
+
+const Plot = dynamic(() => import("./plot").then((m) => m.Plot), { ssr: false, loading: () => <div className="h-[340px]" /> });
+/** Fissi per posizione: togliere un confronto non ricolora gli altri. */
+export const COLORS = ["#3a9fd4", "#c08a2c", "#9a74e8", "#cf5f86"];
+type Other = { id: number; name: string; slot: number; rate: number | null };
+type Metric = "avg" | "visits" | "sales";
+const METRICS: [Metric, string][] = [["avg", "Players"], ["visits", "Visits"], ["sales", "Sales"]];
+
+export function Game({ id }: { id: number }) {
+  const d = useQuery({ queryKey: ["game", id], queryFn: () => api<GameDetail>(`/api/games/${id}`), refetchInterval: 60_000 });
+  const [others, setOthers] = useState<Other[]>([]), [metric, setMetric] = useState<Metric>("avg");
+  const mine = useQuery({ queryKey: ["my"], queryFn: () => api<{ games: { id: number }[] }>("/api/my/games"), enabled: metric === "sales", staleTime: 60_000 });
+  const tick = useLive((s) => s.ticks[id]);
+  useEffect(() => { if (tick && tick.dir !== 0) sound.play("tick"); }, [tick]);
+  const toggle = (g: ExplorerRow | Other) => {
+    sound.play("click");
+    setOthers((o) => {
+      if (o.some((x) => x.id === g.id)) return o.filter((x) => x.id !== g.id);
+      const slot = [1, 2, 3].find((s) => !o.some((x) => x.slot === s)); // il colore resta legato al gioco
+      return slot ? [...o, { id: g.id, name: g.name, slot, rate: "rate" in g ? g.rate : rateOf(g)?.mid ?? null }] : o;
+    });
+  };
+  if (d.isError) return <main className="p-7"><LoadError what="The game" error={d.error} retry={() => void d.refetch()} /></main>;
+  if (!d.data) return <main className="min-h-[70vh] p-7 text-soft" aria-busy="true">Loading the game</main>;
+  const { game: g, store, ranks, place, similar } = d.data;
+  return (
+    <main className="space-y-5 px-4 py-6 lg:px-7">
+      <header className="relative isolate flex flex-wrap items-center gap-4">
+        <Backdrop src={g.icon} /><Tilt><GameIcon g={g} size={84} /></Tilt>
+        <div className="min-w-0 flex-1 basis-60"><h1 className="text-[24px] font-semibold leading-tight tracking-tight">{g.name}</h1>
+          <p className="mt-1 text-soft">by {g.creator ? <Link href={`/games?q=${encodeURIComponent(g.creator)}`} className="text-ink underline decoration-line underline-offset-3 hover:decoration-ink">{g.creator}</Link> : "creator not read yet"}
+            {[g.genre, g.sub, g.price ? `${fmtInt(g.price)} Robux to play` : null].filter(Boolean).map((x) => <span key={x}>, {x}</span>)}</p></div>
+        <StarButton g={g} label />
+        <Link href={`/compare?ids=${g.id}`} className="ctl inline-flex items-center gap-2"><Scale className="size-4" aria-hidden="true" />Compare</Link>
+        {g.placeId && <a href={`https://www.roblox.com/games/${g.placeId}`} target="_blank" rel="noreferrer" className="ctl inline-flex items-center gap-2">Open on Roblox<ExternalLink className="size-4" aria-hidden="true" /></a>}
+      </header>
+      <Facts g={g} place={place} />
+      <History g={g} others={others} toggle={toggle} metric={metric} setMetric={setMetric} />
+      {metric === "sales" && <>{mine.data?.games.some((x) => x.id === g.id) && <RealSales id={g.id} name={g.name} />}<Shop g={g} /></>}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <RevenuePanel g={g} place={place} hasStore={!!store} earning={ranks.find((r) => r.id === "top-earning")?.rank ?? null} />
+        <div className="space-y-5">
+          {metric !== "sales" && <section className="panel p-5"><h2 className="text-[16px] font-semibold">Game passes on sale</h2>
+            {!store ? <p className="mt-2 text-soft">Prices have not been read yet.</p> : !store.passes.length ? <p className="mt-2 text-soft">This game sells no game passes. Items sold inside the game are under Sales, above.</p> : <Passes passes={store.passes} at={store.at} />}</section>}
+          <section className="panel p-5"><h2 className="text-[16px] font-semibold">On the Roblox charts</h2>
+            {ranks.length ? <ul className="mt-2">{ranks.map((r) => <li key={r.id}><Link href={`/charts?id=${encodeURIComponent(r.id)}`} className="flex justify-between gap-3 border-t border-line py-2 hover:text-accent first:border-0"><span>{r.name}</span><b className="num font-semibold">#{r.rank}</b></Link></li>)}</ul> : <p className="mt-2 text-soft">Not on any chart right now.</p>}</section>
+        </div>
+      </div>
+      {similar.length > 0 && <section className="panel overflow-hidden"><h2 className="px-5 pt-5 pb-2 text-[16px] font-semibold">Similar games{g.sub ?? g.genre ? `, ${g.sub ?? g.genre}` : ""}</h2>
+        <table className="data"><thead><tr><th className="text-left">Game</th><th className="text-right">Players</th><th className="text-right">24h</th><th className="hidden text-left md:table-cell">Trend</th><th className="hidden text-right sm:table-cell">Est. revenue per day</th><th><span className="sr-only">Compare</span></th></tr></thead>
+          <tbody>{similar.map((s) => { const on = others.some((o) => o.id === s.id); return (
+            <tr key={s.id} className="relative"><td className="w-full max-w-0"><GameName g={s} /></td><td className="text-right font-semibold"><Playing g={s} /></td><td className="text-right"><Delta v={s.delta} from={s.deltaFrom} /></td><td className="hidden md:table-cell"><Spark data={s.spark} /></td><td className="hidden text-right sm:table-cell"><Revenue rev={s.rev} /></td>
+              <td className="text-right"><button type="button" className="ctl relative z-10 whitespace-nowrap" aria-pressed={on} disabled={!on && others.length >= 3} aria-label={`${on ? "Remove" : "Compare"} ${s.name}`} onClick={() => toggle(s)}>{on ? "Remove" : "Compare"}</button></td></tr>); })}</tbody></table></section>}
+    </main>
+  );
+}
+
+function Facts({ g, place }: { g: ExplorerRow; place: GameDetail["place"] }) {
+  const cells: [string, React.ReactNode, React.ReactNode][] = [
+    ["Players now", <Playing key="p" g={g} />, `#${fmtInt(place.playing)} of ${fmtInt(place.games)}`],
+    ["24h change", <Delta key="d" v={g.delta} from={g.deltaFrom} />, g.deltaFrom ? `compared with ${fmtAgo(g.deltaFrom)}` : g.delta === null ? "no reading from yesterday" : "same time yesterday"],
+    ["Recorded peak", fmtInt(g.peak), g.firstSampleAt ? `since ${fmtDate(g.firstSampleAt)}` : ""],
+    ["Visits per day", fmtCompact(g.visitsDay), `${fmtCompact(g.visits)} in total`],
+    ["Rating", g.like === null ? "–" : `${Math.round(g.like)}%`, `${fmtCompact(g.favorites)} favorites`],
+    ["Updated", `${fmtAge(g.updatedAt)} ago`, g.createdAt ? `released ${fmtDate(g.createdAt)}` : ""],
+  ];
+  return <dl className="panel grid grid-cols-2 gap-px overflow-hidden !bg-line md:grid-cols-3 xl:grid-cols-6">{cells.map(([k, v, n]) => <div key={k} className="bg-panel p-4"><dt className="text-[13px] text-soft">{k}</dt><dd className="mt-1 text-[21px] font-semibold leading-tight tracking-tight">{v}</dd><dd className="num mt-0.5 text-[13px] text-soft">{n}</dd></div>)}</dl>;
+}
+
+function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; others: Other[]; toggle: (g: ExplorerRow | Other) => void; metric: Metric; setMetric: (m: Metric) => void }) {
+  const [tf, setTf] = useState<Timeframe>("24h"), [table, setTable] = useState(false);
+  const rate = rateOf(g)?.mid ?? null, all: Other[] = [{ id: g.id, name: g.name, slot: 0, rate }, ...others];
+  const sales = metric === "sales", num = sales ? fmtRate : fmtInt;
+  const qs = useQueries({ queries: all.map((x) => ({ queryKey: ["series", x.id, tf], queryFn: () => api<Series>(`/api/games/${x.id}/series?tf=${tf}`), refetchInterval: 60_000, placeholderData: keepPreviousData })) });
+  const stamp = qs.map((q) => q.dataUpdatedAt).join() + metric + all.map((o) => `${o.id}:${o.rate}`).join();
+  const lines = useMemo(() => all.map((x, i) => ({
+    key: String(x.id), name: x.name, color: COLORS[x.slot]!, data: (qs[i]?.data?.points ?? []).flatMap((p) => {
+      const v = metric === "sales" ? (x.rate === null ? null : p.avg * x.rate) : p[metric];
+      return v === null ? [] : [[p.t * 1000, metric === "sales" ? v : Math.round(v)] as [number, number]];
+    }),
+  })), [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const s = qs[0]?.data, main = lines[0]!.data, vals = main.map((p) => p[1]);
+  const short = s?.historyFrom && s.requestedFrom && s.historyFrom > s.requestedFrom + 3600;
+  const events = useMemo(() => (s?.events ?? []).filter((e) => main.length && e.t * 1000 >= main[0]![0]), [s, main]);
+  const dayScale = (s?.bucketSec ?? 0) >= 86_400;
+  return (
+    <section className="panel p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="seg" role="group" aria-label="Metric">{METRICS.map(([k, l], i) => <button key={k} type="button" aria-pressed={metric === k} onClick={() => { sound.play("step", i); setMetric(k); }}>{l}</button>)}</div>
+        <div className="seg max-w-full overflow-x-auto" role="group" aria-label="Period">{TIMEFRAMES.map((t, i) => <button key={t} type="button" aria-pressed={tf === t} onClick={() => { sound.play("step", i); setTf(t); }}>{t === "ALL" ? "All" : t}</button>)}</div>
+      </div>
+      {sales && <SalesNow g={g} />}
+      {vals.length > 1 && <p className="num mt-4 flex flex-wrap gap-x-5 text-[13px] text-soft">{([["High", Math.max(...vals)], ["Average", vals.reduce((a, b) => a + b, 0) / vals.length], ["Low", Math.min(...vals)]] as const).map(([l, v]) => <span key={l}>{l} <b className="font-semibold text-ink">{num(v)}</b></span>)}</p>}
+      <div className="mt-2">
+        {qs[0]?.isError ? <LoadError what="The history" error={qs[0].error!} retry={() => void qs[0]!.refetch()} />
+          : s && main.length < 2 ? <p className="grid h-[340px] place-items-center text-center text-soft">{sales && rate === null ? "There is no estimate to draw without players or a recent reading." : metric === "visits" ? "Counting visits takes more readings. Undertick reads the biggest games every 5 minutes." : "There is only one reading so far. The curve builds up with the next ones."}</p>
+          : <Plot lines={lines} events={metric === "avg" ? events : []} height={340} live={tf === "24h"} dayScale={dayScale} format={num} label={`${sales ? "Estimated purchases per hour" : metric === "avg" ? "Players" : "Visits"} for ${g.name}, period ${tf}`} />}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {all.length > 1 && all.map((x) => <span key={x.id} className="inline-flex min-h-8 max-w-60 items-center gap-2 rounded-lg bg-raise px-2.5"><i className="h-[3px] w-3 rounded" style={{ background: COLORS[x.slot] }} /><span className="truncate">{x.name}</span>{x.slot > 0 && <button type="button" aria-label={`Remove ${x.name} from the comparison`} onClick={() => toggle(x)} className="-mr-1 p-1 text-soft hover:text-ink"><X className="size-3.5" /></button>}</span>)}
+        {others.length < 3 && <GamePicker exclude={all.map((x) => x.id)} onPick={toggle} />}
+        <button type="button" className="ctl ml-auto" aria-pressed={table} onClick={() => setTable(!table)}>Table</button>
+      </div>
+      {sales && <p className="mt-3 text-[13px] text-soft">This is an estimate: today's revenue estimate divided by a typical purchase of {fmtInt(basket(g.passMedian))} Robux, following the players online. Roblox does not publish sales of other people's games. If this game is yours, connect it in <Link className="underline" href="/my-games">My Games</Link> to see the real ones here.</p>}
+      {short && <p className="mt-3 text-[13px] text-soft">Readings for this game start on {fmtDate(s!.historyFrom! * 1000)}. Roblox does not provide earlier history, so the chart grows over time.</p>}
+      {table && <div className="mt-3 max-h-72 overflow-auto"><table className="data num"><thead><tr><th className="text-left">When</th><th className="text-right">Average players</th><th className="text-right">High</th><th className="text-right">Visits</th>{sales && <th className="text-right">Est. purchases per hour</th>}</tr></thead><tbody>{[...(s?.points ?? [])].reverse().map((p) => <tr key={p.t}><td>{new Date(p.t * 1000).toLocaleString("en-US", dayScale ? { dateStyle: "medium" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</td><td className="text-right">{fmtInt(p.avg)}</td><td className="text-right">{fmtInt(p.max)}</td><td className="text-right">{fmtInt(p.visits)}</td>{sales && <td className="text-right">{rate === null ? "–" : fmtRate(p.avg * rate)}</td>}</tr>)}</tbody></table></div>}
+    </section>
+  );
+}
+
+export function GamePicker({ exclude, onPick, up = true }: { up?: boolean; exclude: number[]; onPick: (g: ExplorerRow) => void }) {
+  const [q, setQ] = useState(""), [term, setTerm] = useState("");
+  useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 220); return () => clearTimeout(t); }, [q]);
+  const r = useQuery({ queryKey: ["pick", term], enabled: term.length > 1, queryFn: () => api<ExplorerPage>(`/api/explorer?limit=8&q=${encodeURIComponent(term)}`) });
+  const rows = term.length > 1 ? (r.data?.rows ?? []).filter((x) => !exclude.includes(x.id)).slice(0, 6) : [];
+  return (
+    <div className="relative">
+      <input type="search" className="ctl w-60" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); }} placeholder="Compare with another game" aria-label="Find a game to compare" />
+      {rows.length > 0 && <ul className={`absolute ${up ? "bottom-full mb-1" : "top-full mt-1"} left-0 z-20 w-72 animate-rise overflow-hidden rounded-xl border border-line bg-raise p-1`}>{rows.map((g) => <li key={g.id}><button type="button" className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-line" onClick={() => { onPick(g); setQ(""); setTerm(""); }}><GameIcon g={g} size={28} /><span className="min-w-0 flex-1 truncate">{g.name}</span><span className="num text-[13px] text-soft">{fmtCompact(g.playing)}</span></button></li>)}</ul>}
+    </div>
+  );
+}
+
+function RevenuePanel({ g, place, hasStore, earning }: { g: ExplorerRow; place: GameDetail["place"]; hasStore: boolean; earning: number | null }) {
+  const [month, setMonth] = useState(false), k = month ? 30 : 1, r = g.rev;
+  const factor = formatFactor(g.genre, g.sub), pc = (v: number) => `${(v * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  const row = (label: string, value: string, note: string) => <tr key={label}><td className="!pl-0">{label}</td><td className="num whitespace-nowrap text-right font-medium">{value}</td><td className="hidden !pr-0 text-soft sm:table-cell">{note}</td></tr>;
+  return (
+    <section className="panel p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-[16px] font-semibold">Estimated revenue for the creator</h2>
+        <div className="seg">{([[false, "Per day"], [true, "Per month"]] as const).map(([v, l]) => <button key={l} type="button" aria-pressed={month === v} onClick={() => { sound.play("click"); setMonth(v); }}>{l}</button>)}</div></div>
+      {!r ? <p className="mt-3 text-soft">It arrives with the first reading of the game.</p> : <>
+        <p className="num mt-3 text-[34px] font-semibold leading-none tracking-tight">{fmtUsd(r.mid * k)}</p>
+        <p className="num mt-2 text-soft">between {fmtUsd(r.low * k)} and {fmtUsd(r.high * k)}. Ranked #{fmtInt(place.revenue)} of {fmtInt(place.games)} games by estimated revenue.</p>
+        <table className="data mt-4"><caption className="pb-2 text-left font-medium">How we get there</caption><tbody>
+          {row("Visits per day", fmtInt(g.visitsDay), r.basis ? `real data, ${BASIS_LABEL[r.basis]}` : BASIS_LABEL[0])}
+          {row("Visits that buy", pc(CONVERSION.mid), `assumption, from ${pc(CONVERSION.low)} to ${pc(CONVERSION.high)}`)}
+          {row("Spend per purchase", `${fmtInt(basket(g.passMedian))} Robux`, g.passMedian !== null ? `median game pass price, ${fmtInt(g.passMedian)} Robux` : hasStore ? `no game passes on sale, using ${DEFAULT_BASKET}` : `prices not read yet, using ${DEFAULT_BASKET}`)}
+          {row("Game type", factor > 1 ? "+30%" : factor < 1 ? "−30%" : "no adjustment", factor > 1 ? "progression games, people buy more" : factor < 1 ? "light format, people buy less" : g.sub ?? g.genre ?? "")}
+          {row("Creator share", pc(DEV_SHARE), "after the Roblox fee")}
+          {row("DevEx rate", `$${DEVEX_RATE}`, "per Robux")}
+          {r.factor !== null && (earning !== null || r.factor < 0.98) && row("Real earning order", `×${r.factor.toLocaleString("en-US", { maximumFractionDigits: 2 })}`, earning !== null ? `#${earning} on the Roblox Top Earning chart` : "not on Top Earning, so it earns less than the last game there")}
+        </tbody></table>
+        <p className="mt-3 text-[13px] text-soft">The base calculation is the one <a className="underline" href="https://rotrack.io/methodology" target="_blank" rel="noreferrer">RoTrack describes</a>, the earning order adjustment is ours. Only the creator sees the real income: if this game is yours, connect it in <Link className="underline" href="/my-games">My Games</Link>.</p>
+      </>}
+    </section>
+  );
+}
+
+function Passes({ passes, at }: { passes: [string, number][]; at: string }) {
+  const [all, setAll] = useState(false), rows = all ? passes : passes.slice(0, 7);
+  return <>
+    <table className="data mt-1"><tbody>{rows.map(([n, p], i) => <tr key={i}><td className="w-full max-w-0 truncate !pl-0">{n}</td><td className="num whitespace-nowrap !pr-0 text-right font-medium">{fmtInt(p)} Robux</td></tr>)}</tbody></table>
+    <p className="mt-2 flex justify-between gap-3 text-[13px] text-soft"><span>Prices read {fmtAgo(at)}</span>{passes.length > 7 && <button type="button" className="underline hover:text-ink" onClick={() => setAll(!all)}>{all ? "Show less" : `Show all ${passes.length}`}</button>}</p>
+  </>;
+}

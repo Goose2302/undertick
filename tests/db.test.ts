@@ -1,0 +1,167 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { gzipSync } from "node:zlib";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openDb, type Db } from "@/server/db";
+import { claimDue, enqueueFound, enqueueUniverses, ingestBatch, saveStores } from "@/server/ingest/ingest";
+import { nextItems, saveItems } from "@/server/ingest/items";
+import { importSeed, saveCharts } from "@/server/ingest/seed";
+import { activity, chart, creatorParams, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, overview, peerBenchmark, series } from "@/server/queries";
+import type { GameSnapshot } from "@/server/sources/types";
+
+/** Gira su PGlite in memoria. Con TEST_DATABASE_URL gira anche su Postgres/Timescale (database vuoto). */
+const targets: [string, { url?: string; dir?: null }][] = [["PGlite", { dir: null }]];
+if (process.env.TEST_DATABASE_URL) targets.push(["Postgres", { url: process.env.TEST_DATABASE_URL }]);
+
+const HOUR = 3_600_000, DAY = 24 * HOUR;
+const snap = (id: number, playing: number, over: Partial<GameSnapshot> = {}): GameSnapshot => ({
+  id, rootPlaceId: id * 10, name: `Gioco ${id}`, creatorId: 5, creatorType: "User", creatorName: "autore", genre: "RPG", genreL2: null, price: null, maxPlayers: 20,
+  createdAt: "2020-01-01T00:00:00Z", updatedAt: "2020-02-01T00:00:00Z", playing, visits: 1000, favorites: 1, upVotes: 90, downVotes: 10, ...over });
+const P = (o: object = {}) => explorerParams.parse(o);
+
+describe.each(targets)("ingest e query su %s", (_n, opts) => {
+  let db: Db; const messages: string[] = []; const now = Date.now();
+  beforeAll(async () => {
+    db = await openDb(opts); db.subscribe((m) => messages.push(m));
+    await new Promise((r) => setTimeout(r, 500));
+    await enqueueUniverses(db, [1, 2, 3, 4, 5], "manual");
+  });
+  afterAll(() => db.close());
+
+  it("costruisce media, delta e visite al giorno dai campioni", async () => {
+    for (let h = 30; h >= 1; h--) await ingestBatch(db, [1, 2], [snap(1, h > 20 ? 1000 : 2000, { visits: 5000 - h * 10 }), snap(2, 0)], new Date(now - h * HOUR));
+    await ingestBatch(db, [1, 2, 3, 4], [snap(1, 2000, { visits: 5000 }), snap(2, 0), snap(3, 15_000), snap(4, 40)], new Date(now));
+    const r = await explorer(db, P());
+    expect(r.rows.map((x) => x.id)).toEqual([3, 1, 4, 2]);
+    const one = r.rows.find((x) => x.id === 1)!;
+    expect(one.delta).toBeCloseTo(100, 0); expect(one.like).toBeCloseTo(90); expect(one.rev!.mid).toBeGreaterThan(0); expect(one.visitsDay).toBeCloseTo(240, 0); expect(one.rev!.basis).toBe(2);
+    expect(one.spark.filter((v) => v !== null).length).toBeGreaterThan(20);
+    expect(r.rows.find((x) => x.id === 3)!.delta).toBeNull(); // appena entrato: nessun confronto inventato
+    // La stima c'è da subito, ma dichiara che le visite sono dedotte dai giocatori.
+    expect(r.rows.find((x) => x.id === 3)!.rev).toMatchObject({ basis: 0 }); expect(r.rows.find((x) => x.id === 2)!.rev!.mid).toBe(0);
+    const s = (await series(db, 1, "7d"))!;
+    expect(s.points.length).toBeGreaterThanOrEqual(30); expect(s.points.at(-2)!.visits).toBe(10);
+    for (const c of s.points) expect(c.avg).toBeLessThanOrEqual(c.max);
+  });
+  it("filtra per fascia, incluso 0 CCU, e cerca senza farsi ingannare dai jolly", async () => {
+    const ids = async (o: object) => (await explorer(db, P(o))).rows.map((x) => x.id);
+    expect(await ids({ tier: "zero" })).toEqual([2]); expect(await ids({ tier: "low" })).toEqual([4]);
+    expect(await ids({ tier: "mid" })).toEqual([1]); expect(await ids({ tier: "high" })).toEqual([3]);
+    expect(await ids({ tier: "dormant" })).toEqual([]);
+    expect(await ids({ q: "gioco 3" })).toEqual([3]); expect(await ids({ q: "%" })).toEqual([]);
+    for (const sort of ["delta", "visits", "revenue", "rating", "age", "updated", "name"]) for (const tf of ["7d", "30d", "6m", "12m", "ALL"]) expect((await ids({ sort, tf, like: 50, age: "old", upd: "stale", fmt: "m", genre: "RPG" })).length).toBe(4);
+    const o = await overview(db);
+    expect(o.tiers.zero.games).toBe(1); expect(o.pending).toBe(1); expect(o.ccu).toBe(17_040);
+  });
+  it("marca dormiente e morto solo con abbastanza storico", async () => {
+    await db.query("UPDATE universe_stats SET first_sample_at=now()-interval '40 days', last_active_at=now()-interval '35 days' WHERE universe_id=2");
+    expect((await explorer(db, P({ tier: "dead" }))).rows[0]!.activity).toBe("dead");
+    expect((await explorer(db, P({ tier: "dormant" }))).total).toBe(1);
+  });
+  it("registra update e breakout e li pubblica una volta sola", async () => {
+    messages.length = 0;
+    const up = "2026-12-20T00:00:00Z";
+    await ingestBatch(db, [1], [snap(1, 6000, { updatedAt: up })], new Date(now + 1000));
+    await ingestBatch(db, [1], [snap(1, 6100, { updatedAt: up })], new Date(now + 2000));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(messages.filter((m) => m.includes('"breakout"'))).toHaveLength(1);
+    expect(messages.filter((m) => m.includes('"ticks"'))).toHaveLength(2);
+    expect((await series(db, 1, "ALL"))!.events.filter((e) => e.t * 1000 > now || e.kind === "update").map((e) => e.kind).sort()).toEqual(["breakout", "update"]);
+  });
+  it("prenota ogni gioco una sola volta e mette da parte quelli spariti", async () => {
+    await db.query("UPDATE universe_stats SET next_poll_at = now() - interval '1 hour'");
+    const a = await claimDue(db, 3, false), b = await claimDue(db, 50, true);
+    expect(new Set([...a, ...b]).size).toBe(5); expect(a.length + b.length).toBe(5);
+    await ingestBatch(db, [4], [], new Date());
+    expect((await explorer(db, P())).rows.some((x) => x.id === 4)).toBe(false);
+  });
+  it("confronta con i pari del genere", async () => { expect((await peerBenchmark(db, 1))!.peers).toBeGreaterThanOrEqual(0); });
+  it("collega giorni lontani per 30d e ALL", async () => {
+    await db.query("INSERT INTO ccu_1d VALUES (1, date_trunc('day', now(), 'UTC') - interval '30 days', 100,100,100,100,100,1,1,1)");
+    await ingestBatch(db, [1], [snap(1, 6000)], new Date(now + 5000));
+    const r = (await explorer(db, P({ tf: "30d", q: "gioco 1" }))).rows[0]!;
+    expect(r.delta).toBeGreaterThan(1000); void DAY;
+  });
+  it("il prezzo dei game pass cambia la stima e compare nel dettaglio", async () => {
+    const before = (await gameDetail(db, 3, "24h"))!;
+    await saveStores(db, [{ id: 3, passes: [["VIP", 398], ["Spada", 398]] }]);
+    const after = (await gameDetail(db, 3, "24h"))!;
+    expect(after.game.rev!.mid / before.game.rev!.mid).toBeCloseTo(2, 5); expect(after.store!.passes[0]).toEqual(["VIP", 398]);
+  });
+  it("registra novità, cambi di prezzo e ritiri, ma non alla prima lettura", async () => {
+    const it = (id: number, price: number, kind: "pass" | "product" = "product") => ({ kind, id, name: `Oggetto ${id}`, price, createdAt: "2026-01-01T00:00:00Z" });
+    await saveItems(db, 4, [it(1, 50), it(1, 90, "pass"), it(2, 100)], new Date(now - 2 * HOUR));
+    let r = await gameItems(db, 4);
+    expect(r.items.map((x) => x.price)).toEqual([100, 90, 50]); expect(r.changes).toEqual([]);
+    await saveItems(db, 4, [it(1, 75), it(1, 90, "pass"), it(3, 10)], new Date(now - HOUR));
+    r = await gameItems(db, 4);
+    expect(r.items.map((x) => x.id)).toEqual([1, 1, 3]);
+    expect(r.changes.map((c) => [c.id, c.change, c.old, c.now]).sort()).toEqual([[1, "price", 50, 75], [2, "gone", 100, null], [3, "new", null, 10]]);
+    await saveItems(db, 4, [], new Date(now - 3 * HOUR)); // una lettura più vecchia non riporta indietro il listino
+    expect((await gameItems(db, 4)).items).toHaveLength(3);
+    expect((await gameDetail(db, 4, "24h"))!.store!.passes).toEqual([["Oggetto 1", 90]]);
+    expect(await nextItems(db)).toBe(3); // il più giocato mai letto passa per primo
+  });
+  it("salva prezzi oltre il limite di un intero a 32 bit", async () => {
+    await saveItems(db, 5, [{ kind: "pass", id: 1, name: "Assurdo", price: 9_999_999_999, createdAt: null }]);
+    expect((await gameItems(db, 5)).items[0]!.price).toBe(9_999_999_999);
+  });
+  it("mappa, generi e giochi vicini a una cifra", async () => {
+    expect((await mapGames(db, mapParams.parse({}))).map((g) => g.id)[0]).toBe(3); expect(await mapGames(db, mapParams.parse({ genre: "Horror" }))).toEqual([]);
+    await enqueueUniverses(db, Array.from({ length: 20 }, (_, i) => 700 + i), "manual");
+    await ingestBatch(db, [], Array.from({ length: 20 }, (_, i) => snap(700 + i, 10 * (i + 1), { genre: "Quiz", createdAt: i < 10 ? new Date(now - 30 * DAY).toISOString() : "2020-01-01T00:00:00Z" })), new Date(now));
+    const q = (await genreStats(db, "genre")).find((g) => g.name === "Quiz")!;
+    expect(q).toMatchObject({ games: 20, active: 20, hits: 0, playing: 2100 }); expect(q.topShare).toBeCloseTo(570 / 21); expect(q.newShare).toBeCloseTo(550 / 21);
+    const near = await nearRevenue(db, 1); expect(near).toHaveLength(5); for (let i = 1; i < 5; i++) expect(near[i - 1]!.rev!.mid).toBeGreaterThanOrEqual(near[i]!.rev!.mid);
+    await db.query("DELETE FROM universes WHERE universe_id BETWEEN 700 AND 719");
+  });
+  it("riunisce le attività, somma i creator ed esporta senza formule", async () => {
+    expect((await activity(db, [4])).filter((a) => a.item).map((a) => a.kind).sort()).toEqual(["gone", "new", "price"]);
+    const c = await creators(db, creatorParams.parse({ sort: "revenue" })), all = await explorer(db, P());
+    expect(c.rows[0]).toMatchObject({ id: 5, type: "User", name: "autore", games: all.total, top: { id: 3 } });
+    expect(c.rows[0]!.playing).toBe(all.rows.reduce((a, r) => a + (r.playing ?? 0), 0));
+    expect((await creators(db, creatorParams.parse({ q: "nessuno" }))).rows).toEqual([]);
+    expect((await explorer(db, P({ creator: "User:5" }))).total).toBe(all.total); expect((await explorer(db, P({ creator: "Group:5" }))).total).toBe(0);
+    await db.query("UPDATE universes SET name='=1+1, \"x\"' WHERE universe_id=1");
+    expect(await exportCsv(db, P())).toContain(`"'=1+1, ""x"""`);
+    await db.query("UPDATE universes SET name='Gioco 1' WHERE universe_id=1");
+  });
+
+  it("confronta con l'ultima lettura disponibile finché non ci sono 24 ore, e mai sotto i 50 giocatori", async () => {
+    await enqueueUniverses(db, [20, 21], "manual");
+    await ingestBatch(db, [20, 21], [snap(20, 1000), snap(21, 10)], new Date(now - 2 * HOUR));
+    await ingestBatch(db, [20, 21], [snap(20, 1500), snap(21, 30)], new Date(now));
+    const r = (await explorer(db, P({ q: "gioco 2" }))).rows;
+    expect(r.find((x) => x.id === 20)).toMatchObject({ delta: 50, deltaFrom: new Date(now - 2 * HOUR).toISOString() });
+    expect(r.find((x) => x.id === 21)!.delta).toBeNull();
+  });
+  it("salva le classifiche nell'ordine di Roblox e impara parole dai nomi", async () => {
+    await enqueueFound(db, [{ id: 30, placeId: 1, name: "Pizza Tycoon" }, { id: 31, placeId: 2, name: "Pizza Obby" }], "explore");
+    await saveCharts(db, [{ id: "top-earning", name: "Top Earning", ids: [31, 30, 1] }]);
+    expect((await chart(db, "top-earning"))!.rows.map((x) => x.id)).toEqual([31, 30, 1]); expect(await chart(db, "altro")).toBeNull();
+    expect((await db.query<{ seen: number }>("SELECT seen FROM search_words WHERE word='pizza'"))[0]!.seen).toBe(2);
+    expect((await home(db)).top.length).toBeGreaterThan(2);
+  });
+  it("corregge le stime con l'ordine di Top Earning e toglie la correzione a chi ne esce", async () => {
+    const mid = async (id: number) => (await gameDetail(db, id, "24h"))!.game.rev!;
+    await saveCharts(db, [{ id: "top-earning", name: "Top Earning", ids: [4, 3] }]);
+    const a = await mid(4), b = await mid(3);
+    expect(a.mid).toBeCloseTo(b.mid, 4); expect(a.factor).toBeGreaterThan(1);
+    await saveCharts(db, [{ id: "top-earning", name: "Top Earning", ids: [3] }]);
+    expect((await mid(4)).factor).toBeNull(); expect((await mid(4)).mid).toBeLessThan(a.mid); expect((await mid(3)).factor).toBeNull();
+  });
+  it("importa il catalogo di partenza una volta sola e non tocca i giochi già noti", async () => {
+    const at = Math.floor(now / 1000) - 3600, file = path.join(mkdtempSync(path.join(tmpdir(), "ut-")), "c.ndjson.gz");
+    const g = (id: number) => ({ id, pl: 1, n: `Seme ${id}`, c: [9, "Group", "Studio"], g: "RPG", g2: null, pr: null, mp: 10, cr: null, up: null, fav: 1, v: [9, 1], ic: null, s: [[at - 7200, 100, 1000], [at, 200, 2000]], ps: [["VIP", 100]], pt: at });
+    writeFileSync(file, gzipSync([{ v: 1, at, games: 2, charts: [{ id: "x", name: "X", at, games: [40] }], market: [[at, 5, 1]] }, g(40), g(1)].map((x) => JSON.stringify(x)).join("\n")));
+    expect(await importSeed(db, file)).toBe(2); expect(await importSeed(db, file)).toBe(0);
+    // I giochi aggiunti dopo hanno un segno a parte: arrivano anche a chi ha già il catalogo.
+    const more = `${file}.extra`; writeFileSync(more, gzipSync([{ v: 1, at: at - 60, games: 1, charts: [], market: [] }, g(41)].map((x) => JSON.stringify(x)).join("\n")));
+    expect(await importSeed(db, more, () => false, "extra")).toBe(1); expect(await importSeed(db, more, () => false, "extra")).toBe(0);
+    expect((await gameDetail(db, 41, "24h"))!.game.name).toBe("Seme 41");
+    const d = (await gameDetail(db, 40, "24h"))!;
+    expect(d.game).toMatchObject({ playing: 200, visitsDay: 12_000, passMedian: 100, like: 90, delta: 100 }); expect(d.game.rev!.basis).toBe(1);
+    expect((await gameDetail(db, 1, "24h"))!.game.name).toBe("Gioco 1");
+  });
+});
