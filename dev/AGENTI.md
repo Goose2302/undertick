@@ -50,3 +50,7 @@ Le foto vanno guardate davvero: niente errori in console, niente sbordi a 390 px
 ## File che non vanno nel repository
 
 I consigli, i riassunti e le analisi per Andrea stanno nei file del progetto, in `/mnt/project-files/agenti/`: `ricerca/` (un JSON al giorno), `consigli/`, `social/`. Il repository è pubblico, quei file no.
+
+## Vault di Andrea
+
+Andrea vuole che ogni blocco di lavoro finisca nel suo vault Obsidian. Il vault sta su un suo PC che dalle sessioni programmate non si raggiunge. A fine lavoro scrivi 3-6 righe (Fatto, Problemi, Prossimo) in `/mnt/project-files/vault/in-attesa/AAAA-MM-GG-<agent>.md`. Vanno copiate nel vault quando quel PC è collegato.
