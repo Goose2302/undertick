@@ -9,8 +9,9 @@ import type { CatalogSource, ChartList, FoundGame, GameSnapshot, Pass, StoreItem
  */
 // Distanze minime sotto i limiti che Roblox dichiara negli header (search 4/s, creator 30/min, pass 50/s).
 const LANE = {
-  games: { name: "games", spacing: 3000 },
-  live: { name: "live", spacing: 1500 }, // limite dichiarato: 300 al minuto, insieme a games
+  // /v1/games ha anche un limite non dichiarato, circa 1.000 giochi al minuto (misurato il 24 dicembre 2026): la raccolta ne usa 860, il resto va ai grafici live.
+  games: { name: "games", spacing: 3500 },
+  live: { name: "live", spacing: 1500 }, // poche righe a richiesta: i giochi aperti e, una volta al minuto, i 50 più giocati
   votes: { name: "votes", spacing: 1000 },
   creator: { name: "creator", spacing: 2500 },
   groups: { name: "groups", spacing: 1500 },

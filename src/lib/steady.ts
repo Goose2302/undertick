@@ -13,7 +13,7 @@ export class Steady {
   private last = 0;
   /** Letture di fila in cui il numero nuovo non compare, e da quando. */
   private miss = { n: 0, from: 0 };
-  constructor(private keep = 20 * 60_000) {}
+  constructor(private keep = 65 * 60_000) {}
 
   /** Aggiunge una lettura. Restituisce true quando il numero è cambiato. */
   push(at: number, playing: number): boolean {

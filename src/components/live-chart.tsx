@@ -11,9 +11,11 @@ import { LoadError } from "./bits";
 import { Count } from "./fx";
 import { useNow } from "./providers";
 
-export const LIVE_SPANS = [["now", "Now", 5], ["15m", "15m", 15]] as const;
+export const LIVE_SPANS = [["live", "Live", 2], ["5m", "5m", 5], ["15m", "15m", 15], ["30m", "30m", 30], ["1h", "1h", 60]] as const;
+/** Le etichette sotto al grafico restano al massimo sei, tre sul telefono. */
+const STEPS = [0.5, 1, 2, 3, 5, 10, 15, 20, 30].map((m) => m * 60_000);
 export type LiveSpan = (typeof LIVE_SPANS)[number][0];
-const EVERY = 5000, LATE = 25_000, H = 300, TOP = 26, FOOT = 26, BASE = 26, RIGHT = 18, TICKS = 6;
+const EVERY = 5000, LATE = 25_000, H = 300, TOP = 26, FOOT = 26, BASE = 26, RIGHT = 18, TICKS = 7;
 const clock = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), exact = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
 /** Linea dal vivo di un gioco: scorre con l'orologio e finisce in un pallino che pulsa finché le letture arrivano. */
@@ -37,7 +39,7 @@ export function LiveChart({ id, name, span }: { id: number; name: string; span: 
           <p className={`num mt-2 flex flex-wrap items-center gap-x-1.5 font-medium ${diff > 0 ? "text-up" : diff < 0 ? "text-down" : "text-soft"}`}>
             {diff > 0 ? <ArrowUpRight className="size-4" aria-label="up" /> : diff < 0 ? <ArrowDownRight className="size-4" aria-label="down" /> : null}
             {diff === 0 ? "No change" : <>{fmtInt(Math.abs(diff))}{base > 0 && ` (${fmtPct((diff / base) * 100)})`}</>}
-            <span className="font-normal text-soft">{short ? `since ${clock.format(from)}` : `in the last ${minutes} minutes`}</span></p></div>
+            <span className="font-normal text-soft">{short ? `since ${clock.format(from)}` : `in the last ${minutes === 60 ? "hour" : `${minutes} minutes`}`}</span></p></div>
         <p className="flex items-start gap-2 text-[13px]"><span className={`mt-1.5 size-2 rounded-full ${late ? "bg-warn" : "live-dot bg-up"}`} aria-hidden="true" />
           <span className="font-medium">{late ? (lost ? "Connection lost" : "Waiting for Roblox") : "Live"}<span className="num block font-normal text-soft">read {Math.max(0, Math.round((at - readAt) / 1000))}s ago</span></span></p>
       </div>
@@ -72,11 +74,11 @@ function Moving({ line, readAt, late, ms, label }: { line: LiveLine["line"]; rea
       stroke.current!.setAttribute("d", path);
       area.current!.setAttribute("d", `${path}L${ex.toFixed(1)} ${floor}L${pts[0]![0].toFixed(1)} ${floor}Z`);
       dot.current!.style.transform = `translate(${ex}px, ${ey}px)`;
-      const step = (span <= 6 * 60_000 ? 1 : W < 520 ? 5 : 3) * 60_000, first = Math.ceil(t0 / step) * step;
+      const step = STEPS.find((s) => span / s <= (W < 520 ? 3 : TICKS - 1)) ?? 30 * 60_000, first = Math.ceil(t0 / step) * step;
       [...ticks.current!.children].forEach((el, i) => {
         const t = first + i * step, tx = x(t), on = t <= now && tx > 22 && tx < W - 14;
         el.setAttribute("visibility", on ? "visible" : "hidden");
-        if (on) { el.setAttribute("x", tx.toFixed(1)); const s = clock.format(t); if (el.textContent !== s) el.textContent = s; }
+        if (on) { el.setAttribute("x", tx.toFixed(1)); const s = (step < 60_000 ? exact : clock).format(t); if (el.textContent !== s) el.textContent = s; }
       });
       high.current!.textContent = fmtInt(v.max); low.current!.textContent = fmtInt(v.min);
       high.current!.style.transform = `translateY(${y(v.max) - 20}px)`; low.current!.style.transform = `translateY(${y(v.min) + 3}px)`;

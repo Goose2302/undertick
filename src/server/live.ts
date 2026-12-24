@@ -3,13 +3,13 @@ import type { CatalogSource } from "./sources/types.ts";
 import { Steady, type Stretch } from "../lib/steady.ts";
 import type { LiveMessage } from "../lib/types.ts";
 
-/** Una lettura ogni 5 secondi per i giochi aperti in una pagina, una al minuto per i 100 più giocati. */
+/** Una lettura ogni 5 secondi per i giochi aperti in una pagina, una al minuto per i 50 più giocati. */
 export const EVERY = 5000;
-const OPEN = 20_000, REST = 60_000, TOP = 100, KEEP = 20 * 60_000;
+const OPEN = 20_000, REST = 60_000, TOP = 50, KEEP = 65 * 60_000;
 type Count = { id: number; playing: number; visits: number };
 
 /**
- * Letture ravvicinate per i grafici live. I 100 giochi più giocati restano solo in memoria, così il loro grafico
+ * Letture ravvicinate per i grafici live. I 50 giochi più giocati restano solo in memoria, così il loro grafico
  * è già pieno quando si apre la pagina. Nel database finiscono i cambi dei soli giochi aperti.
  */
 export class LiveHub {
@@ -94,7 +94,7 @@ export class LiveHub {
     while (!this.stopped) {
       const t0 = Date.now();
       try { await this.step(); fails = 0; }
-      catch (e) { if (fails++ === 0) console.error("[live]", (e as Error).message); }
+      catch (e) { if (fails++ === 0) console.error("[live]", (e as Error).message, (e as { body?: string }).body ?? ""); }
       // Dopo un 429 l'attesa chiesta da Roblox la impone già il client HTTP: qui si rallenta solo se gli errori continuano.
       const pause = Math.max(this.waiting.length ? 0 : 250, Math.min(EVERY * 2 ** Math.max(0, Math.min(fails - 1, 4)), 60_000) - (Date.now() - t0));
       await new Promise<void>((ok) => { const t = setTimeout(ok, pause); this.wake = () => { clearTimeout(t); ok(); }; if (this.waiting.length && !fails) this.wake(); });

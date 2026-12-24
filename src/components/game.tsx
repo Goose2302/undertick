@@ -84,7 +84,7 @@ function Facts({ g, place }: { g: ExplorerRow; place: GameDetail["place"] }) {
 }
 
 function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; others: Other[]; toggle: (g: ExplorerRow | Other) => void; metric: Metric; setMetric: (m: Metric) => void }) {
-  const [tf, setTf] = useState<Timeframe>("24h"), [table, setTable] = useState(false), [near, setNear] = useState<LiveSpan | null>("now");
+  const [tf, setTf] = useState<Timeframe>("24h"), [table, setTable] = useState(false), [near, setNear] = useState<LiveSpan | null>("live");
   // Le viste live mostrano solo i giocatori di questo gioco: con un confronto o un'altra misura si torna al periodo scelto.
   const live = metric === "avg" && !others.length ? near : null;
   const rate = rateOf(g)?.mid ?? null, all: Other[] = [{ id: g.id, name: g.name, slot: 0, rate }, ...others];
@@ -105,8 +105,8 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
     <section className="panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="seg" role="group" aria-label="Metric">{METRICS.map(([k, l], i) => <button key={k} type="button" aria-pressed={metric === k} onClick={() => { sound.play("step", i); setMetric(k); }}>{l}</button>)}</div>
-        <div className="seg max-w-full overflow-x-auto" role="group" aria-label="Period">
-          {metric === "avg" && !others.length && LIVE_SPANS.map(([k, l], i) => <button key={k} type="button" aria-pressed={live === k} className="inline-flex items-center gap-1.5" onClick={() => { sound.play("step", i); setNear(k); }}>{k === "now" && <i className="size-1.5 rounded-full bg-up" aria-hidden="true" />}{l}</button>)}
+        <div className="seg max-w-full flex-wrap" role="group" aria-label="Period">
+          {metric === "avg" && !others.length && LIVE_SPANS.map(([k, l], i) => <button key={k} type="button" aria-pressed={live === k} className="inline-flex items-center gap-1.5" onClick={() => { sound.play("step", i); setNear(k); }}>{k === "live" && <i className="size-1.5 rounded-full bg-up" aria-hidden="true" />}{l}</button>)}
           {TIMEFRAMES.map((t, i) => <button key={t} type="button" aria-pressed={!live && tf === t} onClick={() => { sound.play("step", i + LIVE_SPANS.length); setNear(null); setTf(t); }}>{t === "ALL" ? "All" : t}</button>)}</div>
       </div>
       {live && <LiveChart id={g.id} name={g.name} span={live} />}
