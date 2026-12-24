@@ -2,7 +2,6 @@
 
 ## In attesa del sì
 
-- Trending, temi: il sottogenere più di tendenza, voto e percentuale di successo di ogni tema. (Anteprima già mandata ad Andrea il 24/12 dal thread principale: non chiederla di nuovo, la pubblica quel thread.)
 - 3.836 giochi in più nel catalogo (raccolta del 24 dicembre): 48.336 in tutto.
 
 ## Idee
@@ -24,6 +23,7 @@
 
 ## Pubblicate
 
+- 0.6.0: temi di tendenza nella pagina Trending, con voto e percentuale di successo.
 - 0.5.0: pagina Trending con punteggio di successo da 0 a 100 e percentuale di giochi nuovi riusciti per genere; 171 giochi che mancavano nel catalogo.
 - 0.4.1: aggiornamento automatico all'avvio.
 - 0.4.0: Live, Map, Genres, Compare, Calculator, effetti nuovi.
