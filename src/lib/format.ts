@@ -43,4 +43,11 @@ export function fmtSpan(sec: number): string {
   return `${Math.floor(d / 365)} yr`;
 }
 export const fmtAge = (iso: string | null) => (iso ? fmtSpan((Date.now() - Date.parse(iso)) / 1000) : DASH);
+/** Quando c'è stato un picco: un giorno, un anno intero o un periodo. Le date sono giorni di calendario, senza fuso orario. */
+export function fmtPeriod(since: string, until: string): string {
+  const day = (d: string) => new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+  if (since === until) return day(since);
+  const year = since.slice(0, 4);
+  return since === `${year}-01-01` && until === `${year}-12-31` ? `during ${year}` : `between ${day(since)} and ${day(until)}`;
+}
 export const fmtDate = (iso: string | number) => new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));

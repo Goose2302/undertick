@@ -137,7 +137,7 @@ export async function ingestBatch(db: Db, requested: number[], games: GameSnapsh
       await q.query(
         `UPDATE universe_stats s SET playing=r.p, visits=r.v, last_sync_at=$2::timestamptz, first_sample_at=COALESCE(s.first_sample_at,$2::timestamptz), first_playing=COALESCE(s.first_playing,r.p),
            last_active_at=CASE WHEN r.p>0 THEN $2::timestamptz ELSE s.last_active_at END, sample_count=s.sample_count+1, zero_streak=r.zero,
-           next_poll_at=r.next, peak_all=GREATEST(COALESCE(s.peak_all,0), r.p)
+           next_poll_at=r.next, peak_all=GREATEST(COALESCE(s.peak_all,0), r.p), peak_at=CASE WHEN r.p > COALESCE(s.peak_all,0) THEN $2::timestamptz ELSE s.peak_at END
          FROM jsonb_to_recordset($1::jsonb) AS r(id bigint, p int, v bigint, zero int, next timestamptz) WHERE s.universe_id=r.id`,
         [JSON.stringify(queue), ts]);
 

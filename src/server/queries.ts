@@ -16,7 +16,7 @@ export const explorerParams = z.object({
   genre: z.string().max(60).default(""),
   creator: z.string().regex(/^((User|Group):\d{1,15})?$/).default(""),
   tf: z.enum(TIMEFRAMES).default("24h"),
-  sort: z.enum(["playing", "delta", "visits", "vday", "revenue", "rating", "age", "updated", "name"]).default("playing"),
+  sort: z.enum(["playing", "delta", "visits", "vday", "revenue", "rating", "age", "updated", "name", "peak"]).default("playing"),
   dir: z.enum(["asc", "desc"]).default("desc"),
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -46,19 +46,26 @@ const UPD_SQL = {
 const FMT_SQL = { s: "u.max_players <= 10", m: "u.max_players BETWEEN 11 AND 30", l: "u.max_players > 30" };
 
 const COLS = `u.universe_id, u.root_place_id, u.name, u.creator_name, u.icon_url, u.genre, u.genre_l2, u.max_players, u.price, u.favorites, u.created_at, u.updated_at,
-  s.playing, s.visits, s.visits_day, s.last_sync_at, s.first_sample_at, s.like_ratio, s.avg24, s.peak_all, s.rev_low, s.rev_mid, s.rev_high, s.rev_conf, s.rev_factor, p.median,
+  s.playing, s.visits, s.visits_day, s.last_sync_at, s.first_sample_at, s.like_ratio, s.avg24, s.peak_all, s.peak_at, k.players AS k_players, k.at_least, k.since::text AS k_since, k.until::text AS k_until, k.source AS k_source, k.url AS k_url, s.rev_low, s.rev_mid, s.rev_high, s.rev_conf, s.rev_factor, p.median,
   CASE WHEN s.playing IS NULL THEN 'unknown' WHEN ${DEAD} THEN 'dead' WHEN ${DORMANT} THEN 'dormant' WHEN s.playing=0 THEN 'zero' ELSE 'live' END AS activity`;
-const FROM = "FROM universe_stats s JOIN universes u USING (universe_id) LEFT JOIN stores p USING (universe_id)";
+const FROM = "FROM universe_stats s JOIN universes u USING (universe_id) LEFT JOIN stores p USING (universe_id) LEFT JOIN known_peaks k USING (universe_id)";
+const PEAK = "GREATEST(s.peak_all, k.players)"; // GREATEST ignora i NULL
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const text = (v: unknown) => (v as string | null) || null;
+/** Appena Undertick legge un numero più alto, il record è suo. */
+function peakOf(r: Record<string, unknown>): Pick<ExplorerRow, "peak" | "peakSeen" | "peakSeenAt" | "record"> {
+  const seen = num(r.peak_all), known = num(r.k_players), record = known !== null && known > (seen ?? 0);
+  return { peak: record ? known : seen, peakSeen: seen, peakSeenAt: iso(r.peak_at),
+    record: record ? { players: known, atLeast: Boolean(r.at_least), since: String(r.k_since), until: String(r.k_until), source: String(r.k_source), url: String(r.k_url) } : null };
+}
 function toRow(r: Record<string, unknown>): ExplorerRow {
   return {
     id: Number(r.universe_id), placeId: num(r.root_place_id), name: text(r.name) ?? `Game ${r.universe_id}`, creator: text(r.creator_name),
     icon: text(r.icon_url), genre: text(r.genre), sub: text(r.genre_l2), maxPlayers: num(r.max_players), price: num(r.price), favorites: num(r.favorites),
     createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), firstSampleAt: iso(r.first_sample_at), lastSyncAt: iso(r.last_sync_at),
-    playing: num(r.playing), visits: num(r.visits), visitsDay: num(r.visits_day), like: num(r.like_ratio), avg24: num(r.avg24), peak: num(r.peak_all),
+    playing: num(r.playing), visits: num(r.visits), visitsDay: num(r.visits_day), like: num(r.like_ratio), avg24: num(r.avg24), ...peakOf(r),
     delta: num(r.delta), deltaFrom: iso(r.delta_from), activity: r.activity as Activity,
     rev: r.rev_mid === null ? null : { low: Number(r.rev_low), mid: Number(r.rev_mid), high: Number(r.rev_high), basis: Number(r.rev_conf) as Basis, factor: num(r.rev_factor) },
     passMedian: num(r.median), spark: [],
@@ -103,7 +110,7 @@ function select(p: ExplorerParams) {
   if (p.genre) where.push(`u.genre = ${arg(p.genre)}::text`);
   const cond = where.join(" AND ");
   const delta = DELTA[p.tf];
-  const col = { playing: "s.playing", delta, visits: "s.visits", vday: "s.visits_day", revenue: "s.rev_mid", rating: "s.like_ratio", age: "u.created_at", updated: "u.updated_at", name: "lower(u.name)" }[p.sort];
+  const col = { playing: "s.playing", delta, visits: "s.visits", vday: "s.visits_day", revenue: "s.rev_mid", rating: "s.like_ratio", age: "u.created_at", updated: "u.updated_at", name: "lower(u.name)", peak: PEAK }[p.sort];
   // Finché manca lo storico la variazione è vuota per tutti: allora contano i giocatori, non il numero del gioco.
   const then = p.sort === "delta" ? "s.playing DESC NULLS LAST, " : "";
   return { cond, args, arg, order: `${col} ${p.dir === "asc" ? "ASC" : "DESC"} NULLS LAST, ${then}s.universe_id` };
@@ -130,8 +137,8 @@ export async function exportCsv(db: Db, p: ExplorerParams): Promise<string> {
     if (typeof v === "number") return String(Math.round(v * 100) / 100);
     return `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`; // un nome che inizia con "=" non deve diventare una formula
   };
-  const head = ["universe_id", "name", "creator", "genre", "subgenre", "players", `change_${p.tf.toLowerCase()}_pct`, "visits_total", "visits_per_day", "like_pct", "favorites", "est_revenue_day_usd_low", "est_revenue_day_usd_mid", "est_revenue_day_usd_high", "created", "updated", "last_read", "roblox_url"];
-  const body = rows.map((r) => [r.id, r.name, r.creator, r.genre, r.sub, r.playing, r.delta, r.visits, r.visitsDay, r.like, r.favorites, r.rev?.low ?? null, r.rev?.mid ?? null, r.rev?.high ?? null, r.createdAt, r.updatedAt, r.lastSyncAt, r.placeId ? `https://www.roblox.com/games/${r.placeId}` : null].map(cell).join(","));
+  const head = ["universe_id", "name", "creator", "genre", "subgenre", "players", `change_${p.tf.toLowerCase()}_pct`, "visits_total", "visits_per_day", "like_pct", "favorites", "est_revenue_day_usd_low", "est_revenue_day_usd_mid", "est_revenue_day_usd_high", "created", "updated", "last_read", "roblox_url", "peak_players", "peak_from", "peak_to", "peak_source"];
+  const body = rows.map((r) => [r.id, r.name, r.creator, r.genre, r.sub, r.playing, r.delta, r.visits, r.visitsDay, r.like, r.favorites, r.rev?.low ?? null, r.rev?.mid ?? null, r.rev?.high ?? null, r.createdAt, r.updatedAt, r.lastSyncAt, r.placeId ? `https://www.roblox.com/games/${r.placeId}` : null, r.peak, r.record?.since ?? r.peakSeenAt, r.record?.until ?? r.peakSeenAt, r.peak === null ? null : r.record ? `${r.record.source}${r.record.atLeast ? " (at least)" : ""}` : "Undertick"].map(cell).join(","));
   return `\ufeff${[head.join(","), ...body].join("\r\n")}\r\n`;
 }
 

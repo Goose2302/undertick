@@ -4,7 +4,7 @@ import { Download } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { memo, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
-import { fmtAge, fmtCompact, fmtInt } from "@/lib/format";
+import { fmtAge, fmtCompact, fmtInt, fmtPeriod } from "@/lib/format";
 import { sound } from "@/lib/sound";
 import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type SortKey, type Timeframe } from "@/lib/types";
 import { Delta, GameName, LoadError, Playing, Revenue, Spark } from "./bits";
@@ -14,7 +14,7 @@ import { useOverview } from "./providers";
 const DEFAULTS = { q: "", tier: "all", like: "0", age: "any", upd: "any", fmt: "any", genre: "", creator: "", tf: "24h", sort: "playing", dir: "desc" };
 type Filters = typeof DEFAULTS;
 const FILTER_KEYS = ["q", "tier", "like", "age", "upd", "fmt", "genre", "creator"] as const;
-const SORTS: [SortKey, string][] = [["playing", "Players"], ["delta", "Change"], ["revenue", "Est. revenue"], ["vday", "Visits per day"], ["visits", "Total visits"], ["rating", "Rating"], ["updated", "Last update"], ["age", "Release date"], ["name", "Name"]];
+const SORTS: [SortKey, string][] = [["playing", "Players"], ["delta", "Change"], ["revenue", "Est. revenue"], ["vday", "Visits per day"], ["visits", "Total visits"], ["peak", "Highest peak"], ["rating", "Rating"], ["updated", "Last update"], ["age", "Release date"], ["name", "Name"]];
 const STATE = { dormant: "Empty for 7 days", dead: "Abandoned", zero: "", live: "", unknown: "Waiting" } as const;
 
 /** I filtri vivono nell'indirizzo della pagina: ogni vista si può salvare o condividere. */
@@ -55,13 +55,13 @@ export function Games() {
           <div className="panel overflow-hidden">
             <table className={`data transition-opacity ${list.isPlaceholderData ? "opacity-60" : ""}`}>
               <thead><tr>
-                <th className="hidden w-10 text-right !pr-0 sm:table-cell">#</th><th className="w-9 !px-0"><span className="sr-only">Watch</span></th><Th k="name" {...th} left>Game</Th><Th k="playing" {...th}>Players</Th><Th k="delta" {...th} className={f.sort === "revenue" ? "hidden sm:table-cell" : ""}>{f.tf === "ALL" ? "All time" : f.tf}</Th>
+                <th className="hidden w-10 text-right !pr-0 sm:table-cell">#</th><th className="w-9 !px-0"><span className="sr-only">Watch</span></th><Th k="name" {...th} left>Game</Th><Th k="playing" {...th}>Players</Th><Th k="delta" {...th} className={f.sort === "revenue" || f.sort === "peak" ? "hidden sm:table-cell" : ""}>{f.tf === "ALL" ? "All time" : f.tf}</Th>
                 <th className="hidden text-left md:table-cell">Trend</th><Th k="revenue" {...th} className={f.sort === "revenue" ? "" : "hidden sm:table-cell"}>Est. revenue per day</Th><Th k="vday" {...th} className="hidden lg:table-cell">Visits per day</Th>
-                <Th k="visits" {...th} className="hidden xl:table-cell">Total visits</Th><Th k="rating" {...th} className="hidden md:table-cell">Likes</Th><Th k="updated" {...th} className="hidden xl:table-cell">Updated</Th><Th k="age" {...th} className="hidden 2xl:table-cell">Released</Th>
+                <Th k="visits" {...th} className="hidden xl:table-cell">Total visits</Th><Th k="peak" {...th} className={f.sort === "peak" ? "" : "hidden xl:table-cell"}>Peak</Th><Th k="rating" {...th} className="hidden md:table-cell">Likes</Th><Th k="updated" {...th} className="hidden xl:table-cell">Updated</Th><Th k="age" {...th} className="hidden 2xl:table-cell">Released</Th>
               </tr></thead>
               <tbody>
-                {rows.map((r, i) => <Row key={r.id} r={r} n={i + 1} byRevenue={f.sort === "revenue"} />)}
-                {list.isPending && Array.from({ length: 14 }, (_, i) => <tr key={i}><td colSpan={12}><span className="skeleton block h-9" /></td></tr>)}
+                {rows.map((r, i) => <Row key={r.id} r={r} n={i + 1} byRevenue={f.sort === "revenue"} byPeak={f.sort === "peak"} />)}
+                {list.isPending && Array.from({ length: 14 }, (_, i) => <tr key={i}><td colSpan={13}><span className="skeleton block h-9" /></td></tr>)}
               </tbody>
             </table>
           </div>
@@ -118,17 +118,18 @@ function Th({ k, f, on, left, className = "", children }: { k: SortKey; f: Filte
   );
 }
 
-const Row = memo(function Row({ r, n, byRevenue }: { r: ExplorerRow; n: number; byRevenue: boolean }) {
+const Row = memo(function Row({ r, n, byRevenue, byPeak }: { r: ExplorerRow; n: number; byRevenue: boolean; byPeak: boolean }) {
   return (
     <tr className="relative">
       <td className="num hidden !pr-0 text-right text-soft sm:table-cell">{n}</td>
       <td className="!px-0 text-center"><StarButton g={r} /></td><td className="w-full max-w-0"><GameName g={r} note={r.playing ? "" : STATE[r.activity]} /></td>
       <td className="text-right text-[15px] font-semibold"><Playing g={r} /></td>
-      <td className={`text-right ${byRevenue ? "hidden sm:table-cell" : ""}`}><Delta v={r.delta} from={r.deltaFrom} /></td>
+      <td className={`text-right ${byRevenue || byPeak ? "hidden sm:table-cell" : ""}`}><Delta v={r.delta} from={r.deltaFrom} /></td>
       <td className="hidden md:table-cell"><Spark data={r.spark} /></td>
       <td className={`text-right ${byRevenue ? "" : "hidden sm:table-cell"}`}><Revenue rev={r.rev} /></td>
       <td className="num hidden text-right lg:table-cell">{fmtCompact(r.visitsDay)}</td>
       <td className="num hidden text-right xl:table-cell">{fmtCompact(r.visits)}</td>
+      <td className={`num text-right ${byPeak ? "" : "hidden xl:table-cell"}`} title={r.peak ? (r.record ? `${r.record.atLeast ? "At least " : ""}${fmtInt(r.peak)}, ${fmtPeriod(r.record.since, r.record.until)}, ${r.record.source}` : `${fmtInt(r.peak)}, highest read by Undertick`) : undefined}>{fmtCompact(r.peak)}{r.record?.atLeast ? "+" : ""}</td>
       <td className="num hidden text-right md:table-cell">{r.like === null ? "–" : `${Math.round(r.like)}%`}</td>
       <td className="num hidden whitespace-nowrap text-right text-soft xl:table-cell">{fmtAge(r.updatedAt)}</td>
       <td className="num hidden whitespace-nowrap text-right text-soft 2xl:table-cell">{fmtAge(r.createdAt)}</td>

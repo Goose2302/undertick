@@ -40,13 +40,14 @@ When `updates` in `package.json` holds the address of a `latest.json`, every sta
 | Players, total visits, likes, favorites, dates | public API `games.roblox.com` | real |
 | Game passes, items and their prices | public APIs `apis.roblox.com/game-passes` and `/developer-products` | real |
 | Charts, including the Top Earning order | Roblox Charts page, all devices | real |
+| Highest peak | the highest number Undertick has read, or an older record published elsewhere, with its date and a link to the source (`data/peaks.json`) | real, but peaks no source recorded are unknown |
 | Visits per day | difference between two readings of the counter | real, or inferred from players until the second reading (the app says so) |
 | Revenue and purchases per hour | model below | **estimate** |
 | Sales in My Games | Open Cloud, metric "Robux Spent (Realtime)" | real, only for your own games |
 
 The starting catalog (`data/catalog.ndjson.gz`) holds games read from those same APIs, each with the time of the reading. It is imported on the first start. After that Undertick updates and grows it by searching Roblox for the most common words in known names and by reading the other games of each creator. Roblox offers no complete list, so no site can claim to have them all.
 
-**History starts with the first reading.** Roblox does not publish past players of other people's games, so long periods fill up over time.
+**History starts with the first reading.** Roblox does not publish past players of other people's games, so long periods fill up over time. The only exception is the highest peak: for the biggest games it comes from published records, and it becomes ours as soon as Undertick reads a higher number.
 
 ## How revenue is estimated
 

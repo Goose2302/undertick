@@ -2,6 +2,8 @@
 
 ## In attesa del sì
 
+- Picco massimo di ogni gioco: 132 record storici con data e fonte, per tutti gli altri il massimo letto da Undertick con il giorno. Colonna Peak in Games, in Compare e nel CSV.
+
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
