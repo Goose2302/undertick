@@ -3,7 +3,8 @@ import type { Db } from "./db.ts";
 import { TF } from "../lib/timeframes.ts";
 import type { Basis } from "../lib/revenue.ts";
 import { MIN_PLAYERS, MIN_KNOWN_GROWTH, MIN_STARTED, MIN_THEME_GAMES, STARTED_VISITS, successScore, themeScores, type Parts } from "../lib/success.ts";
-import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Overview, type Point, type Series, type Timeframe, type ThemeRow, type Trending, type TrendRow } from "../lib/types.ts";
+import { KINDS, kindOf, middle, MIN_PASS_GAMES, PASS_SIZES, priceStats, type KindKey } from "../lib/passes.ts";
+import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Overview, type PassKindRow, type PassPrices, type Point, type Series, type Timeframe, type ThemeRow, type Trending, type TrendRow } from "../lib/types.ts";
 
 export const explorerParams = z.object({
   q: z.string().trim().max(80).default(""),
@@ -197,6 +198,49 @@ export async function trending(db: Db, p: z.infer<typeof trendingParams>): Promi
   const top = all.slice(0, 50);
   await attachSparks(db, top.map((r) => r.game), "24h");
   return { rows: top, pool: rows.length, matching: all.length, themes: themes(scored, new Map(rates.map((r) => [r.name, r]))) };
+}
+
+export const passParams = z.object({ genre: z.string().max(60).default(""), theme: z.string().max(60).default(""), min: z.coerce.number().int().refine((v) => (PASS_SIZES as readonly number[]).includes(v)).default(1000) });
+/** Prezzi dei game pass nei giochi con almeno `min` giocatori. Ogni gioco conta una volta per tipo, con il suo prezzo di mezzo. */
+export async function passPrices(db: Db, p: z.infer<typeof passParams>): Promise<PassPrices> {
+  const [rows, groups] = await Promise.all([
+    db.query<{ universe_id: number; name: string; icon_url: string | null; passes: [string, number][] }>(
+      `SELECT u.universe_id, u.name, u.icon_url, p.passes ${FROM} WHERE u.gone_at IS NULL AND s.playing >= $1::int AND p.passes IS NOT NULL AND ($2::text = '' OR u.genre = $2::text) AND ($3::text = '' OR u.genre_l2 = $3::text) ORDER BY s.playing DESC, u.universe_id`, [p.min, p.genre, p.theme]),
+    db.query<{ genre: string; sub: string | null; games: number }>(
+      `SELECT u.genre, u.genre_l2 AS sub, count(*)::int AS games ${FROM} WHERE u.gone_at IS NULL AND s.playing >= $1::int AND u.genre <> '' AND jsonb_array_length(p.passes) > 0 GROUP BY 1, 2`, [p.min]),
+  ]);
+  type Offer = { row: (typeof rows)[number]; pass: string; price: number };
+  const by = new Map<KindKey | "all", Offer[]>(), counts: number[] = [], low: number[] = [], high: number[] = [];
+  const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const list = m.get(k); if (list) list.push(v); else m.set(k, [v]); };
+  let passes = 0, named = 0;
+  for (const row of rows) {
+    const mine = new Map<KindKey | "all", [string, number][]>(), list = row.passes.filter(([, price]) => price > 0);
+    if (!list.length) continue;
+    for (const pass of list) {
+      const kind = kindOf(pass[0]);
+      if (kind) { named++; push(mine, kind, pass); }
+    }
+    mine.set("all", list); passes += list.length;
+    const prices = list.map(([, price]) => price);
+    counts.push(prices.length); low.push(Math.min(...prices)); high.push(Math.max(...prices));
+    for (const [kind, own] of mine) {
+      const price = middle(own.map(([, v]) => v));
+      push(by, kind, { row, pass: own.find(([, v]) => v === price)![0], price });
+    }
+  }
+  const kinds = [{ key: "all" as const, label: "All passes" }, ...KINDS].flatMap(({ key, label }): PassKindRow[] => {
+    const offers = by.get(key) ?? [], stats = priceStats(offers.map((o) => o.price));
+    return stats ? [{ kind: key, label, ...stats, top: offers.slice(0, 4).map(({ row, pass, price }) => ({ id: Number(row.universe_id), name: text(row.name) ?? `Game ${row.universe_id}`, icon: text(row.icon_url), pass, price })) }] : [];
+  }).sort((a, b) => Number(b.kind === "all") - Number(a.kind === "all") || b.games - a.games);
+  const total = (list: typeof groups, name: (g: (typeof groups)[number]) => string | null) => {
+    const sum = new Map<string, number>();
+    for (const g of list) { const n = name(g); if (n) sum.set(n, (sum.get(n) ?? 0) + Number(g.games)); }
+    return [...sum].filter(([, games]) => games >= MIN_PASS_GAMES).map(([name, games]) => ({ name, games })).sort((a, b) => b.games - a.games);
+  };
+  return {
+    read: rows.length, selling: counts.length, passes, named, shop: counts.length >= MIN_PASS_GAMES ? { count: middle(counts), cheapest: middle(low), dearest: middle(high) } : null,
+    kinds, genres: total(groups, (g) => g.genre), themes: p.genre ? total(groups.filter((g) => g.genre === p.genre), (g) => g.sub) : [],
+  };
 }
 
 /** Giochi veri con una stima vicina alla cifra data, per dare un metro al calcolatore. */

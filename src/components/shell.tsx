@@ -1,5 +1,5 @@
 "use client";
-import { Calculator, ChartColumn, Flame, Gamepad2, KeyRound, LayoutGrid, Menu, Radio, Scale, Shapes, Star, Trophy, Users, Volume2, VolumeX } from "lucide-react";
+import { Calculator, ChartColumn, Flame, Gamepad2, KeyRound, LayoutGrid, Menu, Radio, Scale, Shapes, Star, Tag, Trophy, Users, Volume2, VolumeX } from "lucide-react";
 import { motion, MotionConfig } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,7 +14,7 @@ import { useNow, useOverview } from "./providers";
 type Item = readonly [href: string, label: string, icon: typeof Star];
 const GROUPS: [string, Item[]][] = [
   ["Explore", [["/dashboard", "Overview", ChartColumn], ["/trending", "Trending", Flame], ["/live", "Live", Radio], ["/map", "Map", LayoutGrid], ["/games", "Games", Gamepad2], ["/creators", "Creators", Users], ["/charts", "Charts", Trophy]]],
-  ["Analyze", [["/genres", "Genres", Shapes], ["/compare", "Compare", Scale], ["/calculator", "Calculator", Calculator]]],
+  ["Analyze", [["/genres", "Genres", Shapes], ["/prices", "Pass prices", Tag], ["/compare", "Compare", Scale], ["/calculator", "Calculator", Calculator]]],
   ["Yours", [["/watchlist", "Watchlist", Star], ["/my-games", "My Games", KeyRound]]],
 ];
 const MOBILE = ["/dashboard", "/live", "/games", "/watchlist"];

@@ -1,3 +1,4 @@
+import type { KindKey, PriceStats } from "./passes.ts";
 import type { Basis } from "./revenue.ts";
 import type { Parts } from "./success.ts";
 
@@ -48,6 +49,14 @@ export interface TrendRow { game: ExplorerRow; score: number; provisional: boole
  * `started` sono i giochi usciti negli ultimi 90 giorni che hanno superato 100.000 visite, `hits` quelli tra loro con almeno 1.000 giocatori adesso; `rate` è null sotto i 30 giochi.
  */
 export interface ThemeRow { name: string; genre: string; score: number; growth: number | null; games: number; playing: number; started: number; hits: number; rate: number | null; top: { id: number; name: string; icon: string | null }[] }
+/** Un tipo di pass nei giochi scelti. `kind` è "all" per tutti i pass insieme. */
+export interface PassKindRow extends PriceStats { kind: KindKey | "all"; label: string; top: { id: number; name: string; icon: string | null; pass: string; price: number }[] }
+export interface PassPrices {
+  /** Giochi con il listino letto, e quanti fra questi vendono almeno un pass. */
+  read: number; selling: number; passes: number; named: number;
+  shop: { count: number; cheapest: number; dearest: number } | null;
+  kinds: PassKindRow[]; genres: { name: string; games: number }[]; themes: { name: string; games: number }[];
+}
 export interface Trending { rows: TrendRow[]; pool: number; matching: number; themes: ThemeRow[] }
 export interface ChartList { id: string; name: string; at: string; rows: (ExplorerRow & { rank: number })[] }
 

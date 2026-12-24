@@ -3,6 +3,7 @@
 ## In attesa del sì
 
 - 3.836 giochi in più nel catalogo (raccolta del 24 dicembre): 48.336 in tutto.
+- Pagina "Pass prices": quanto costano i game pass nei giochi veri, per genere e per tipo di pass (VIP, 2x soldi, admin…). Scrivi un prezzo e vedi quanti giochi chiedono di più o di meno.
 
 ## Idee
 
@@ -10,7 +11,9 @@
 - Avviso quando un gioco nella Watchlist fa un aggiornamento, con l'effetto sui giocatori dopo 24 ore.
 - Orari migliori: quando un genere ha più giocatori, per giorno e ora.
 - Confronto fra creator, come quello fra giochi.
-- Prezzi dei game pass per genere: quanto costano nei giochi che guadagnano di più.
+- Nella scheda di un gioco: ogni pass confrontato con il prezzo solito del suo tipo e genere (la logica è già in `src/lib/passes.ts`).
+- Prezzi dei pass nei giochi che guadagnano di più: per ora no, perché la nostra stima delle revenue parte proprio dal prezzo dei pass e il risultato si confermerebbe da solo.
+- Pass che mancano: i tipi di pass che i giochi simili vendono e il tuo no.
 
 ## Da migliorare
 

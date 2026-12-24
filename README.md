@@ -24,6 +24,7 @@ Data lives in `.undertick` in your user folder, so replacing the program with a 
 | Live | total players and the top 12 moving as readings arrive, also full screen |
 | Map | the 120 biggest games by players, estimated revenue or visits, colored by change |
 | Genres | demand, competition and how many players are in games released in the last 12 months |
+| Pass prices | what game passes cost by genre and by kind of pass, and where a price of yours falls. The kind is read from the name of the pass (`src/lib/passes.ts`) |
 | Compare | up to four games side by side |
 | Calculator | the revenue model below, with your own numbers |
 | Watchlist, My Games | your stars and alerts, and the real sales of your own games |
