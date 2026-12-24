@@ -2,9 +2,6 @@
 
 ## In attesa del sì
 
-- Pagina Trending: giochi di tendenza con punteggio di successo da 0 a 100, il perché del voto e la percentuale di giochi nuovi riusciti per genere. (Anteprima già mandata ad Andrea il 24/12 dal thread principale: non chiederla di nuovo, la pubblica quel thread.)
-- 171 giochi che mancavano nel catalogo, il più grande con 15.460 giocatori.
-
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
@@ -24,6 +21,7 @@
 
 ## Pubblicate
 
+- 0.5.0: pagina Trending con punteggio di successo da 0 a 100 e percentuale di giochi nuovi riusciti per genere; 171 giochi che mancavano nel catalogo.
 - 0.4.1: aggiornamento automatico all'avvio.
 - 0.4.0: Live, Map, Genres, Compare, Calculator, effetti nuovi.
 - 0.3.0: vendite stimate per gioco, Watchlist, Creators, ricerca rapida, CSV, sito in inglese.
