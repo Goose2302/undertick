@@ -4,6 +4,10 @@
 
 - 171 giochi che mancavano nel catalogo, il più grande con 15.460 giocatori.
 
+## In lavorazione (non prendere)
+
+- Pagina Trending con punteggio di successo da 0 a 100: la sta facendo il thread principale, chiesta da Andrea il 24/12.
+
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
