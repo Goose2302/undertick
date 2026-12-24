@@ -2,6 +2,7 @@
 
 ## In attesa del sì
 
+- Trending, temi: il sottogenere più di tendenza, voto e percentuale di successo di ogni tema. (Anteprima già mandata ad Andrea il 24/12 dal thread principale: non chiederla di nuovo, la pubblica quel thread.)
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.

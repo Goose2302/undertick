@@ -118,13 +118,14 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
   });
   it("mette in fila i giochi di tendenza senza inventare la crescita che manca", async () => {
     await enqueueUniverses(db, Array.from({ length: 60 }, (_, i) => 800 + i), "manual");
-    await ingestBatch(db, [], Array.from({ length: 60 }, (_, i) => snap(800 + i, i < 6 ? 5000 : 5, { genre: "Quiz", createdAt: new Date(now - 10 * DAY).toISOString() })), new Date(now));
+    await ingestBatch(db, [], Array.from({ length: 60 }, (_, i) => snap(800 + i, i < 10 || i === 59 ? 5000 : 5, { genre: "Party", genreL2: i < 40 || i === 59 ? "Quiz" : "Minigame", visits: i === 5 ? 500 : 200_000, createdAt: new Date(now - (i === 39 ? 100 : 10) * DAY).toISOString() })), new Date(now));
     const t = await trending(db, trendingParams.parse({}));
     expect(t.pool).toBe(t.matching); expect(t.rows.every((r) => r.game.playing! >= 1000 && r.score >= 0 && r.score <= 100)).toBe(true);
     for (let i = 1; i < t.rows.length; i++) expect(t.rows[i - 1]!.score).toBeGreaterThanOrEqual(t.rows[i]!.score);
     expect(t.rows.find((r) => r.game.id === 1)).toMatchObject({ provisional: false }); expect(t.rows.find((r) => r.game.id === 800)).toMatchObject({ provisional: true, parts: { growth: null } });
-    expect(t.hitRates).toEqual([{ name: "Quiz", released: 60, hits: 6, rate: 10 }]);
-    const quiz = await trending(db, trendingParams.parse({ genre: "Quiz", age: "30d" })); expect(quiz).toMatchObject({ pool: t.pool, matching: 6 }); expect(quiz.rows[0]!.score).toBe(t.rows.find((r) => r.game.id === quiz.rows[0]!.game.id)!.score);
+    // Quiz: 41 giochi, meno quello con poche visite e quello uscito da troppo tempo. Minigame non ha abbastanza giochi grandi.
+    expect(t.themes).toHaveLength(1); expect(t.themes[0]).toMatchObject({ name: "Quiz", genre: "Party", games: 11, playing: 55_000, growth: null, started: 39, hits: 10 }); expect(t.themes[0]!.rate).toBeCloseTo(1000 / 39); expect(t.themes[0]!.top).toHaveLength(3);
+    const quiz = await trending(db, trendingParams.parse({ genre: "Party", theme: "Quiz", age: "30d" })); expect(quiz).toMatchObject({ pool: t.pool, matching: 11 }); expect(quiz.rows[0]!.score).toBe(t.rows.find((r) => r.game.id === quiz.rows[0]!.game.id)!.score);
     await db.query("DELETE FROM universes WHERE universe_id BETWEEN 800 AND 859");
   });
   it("riunisce le attività, somma i creator ed esporta senza formule", async () => {

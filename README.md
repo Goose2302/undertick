@@ -20,7 +20,7 @@ Data lives in `.undertick` in your user folder, so replacing the program with a 
 | Page | What it is for |
 |---|---|
 | Overview, Games, Creators, Charts | the catalog, with search, filters and CSV export |
-| Trending | games with 1,000+ players ordered by a success score from 0 to 100, our own estimate (`src/lib/success.ts`) |
+| Trending | games with 1,000+ players ordered by a success score from 0 to 100, our own estimate, and themes (Roblox subgenres) with their success rate (`src/lib/success.ts`) |
 | Live | total players and the top 12 moving as readings arrive, also full screen |
 | Map | the 120 biggest games by players, estimated revenue or visits, colored by change |
 | Genres | demand, competition and how many players are in games released in the last 12 months |

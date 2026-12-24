@@ -6,6 +6,30 @@
 import { fmtCompact, fmtPct } from "./format.ts";
 
 export const MIN_PLAYERS = 1000;
+/** Un gioco nuovo conta come partito da questo numero di visite: sotto, nel catalogo ne mancano troppi per calcolare una percentuale. */
+export const STARTED_VISITS = 100_000;
+/**
+ * Quanto è raro il successo partendo da zero, misurato una volta. Il 24/12/2026 abbiamo letto 6.350 universe ID a caso fra quelli creati negli ultimi 90 giorni
+ * (10768128625–10789890282, 21,8 milioni, quasi tutti esistenti): 62 avevano almeno 100 visite, cioè circa 212.000 in tutto. In catalogo quelli usciti nello stesso periodo con almeno 1.000 giocatori erano 1.172: 1 su 180, con un margine di circa un quarto.
+ */
+export const FROM_ZERO = { oneIn: 200, visits: 100, checked: 6350, on: "Dec 24, 2026" };
+/** Sotto questo numero di giochi partiti la percentuale di un tema non si mostra. */
+export const MIN_STARTED = 30;
+/** Giochi con almeno 1.000 giocatori che servono a un tema per entrare in classifica. */
+export const MIN_THEME_GAMES = 10;
+/** Giochi con la crescita nota che servono per dire se un tema cresce. */
+export const MIN_KNOWN_GROWTH = 5;
+/** Parti del voto di un tema, ognuna una posizione fra i temi. La percentuale di successo vale solo quando si conosce. */
+export const THEME_PARTS = { growth: 40, hits: 30, rate: 30 } as const;
+/** Voti dei temi da 0 a 100, nello stesso ordine: chi cresce più degli altri, chi ha più successi nuovi e chi li ottiene più spesso. */
+export function themeScores(rows: Record<keyof typeof THEME_PARTS, number | null>[]): number[] {
+  const place = (key: keyof typeof THEME_PARTS, v: number) => { const all = rows.flatMap((r) => r[key] ?? []); return all.length < 2 ? 50 : 100 * (all.filter((x) => x < v).length + (all.filter((x) => x === v).length - 1) / 2) / (all.length - 1); };
+  return rows.map((r) => {
+    let sum = 0, weight = 0;
+    for (const key of ["growth", "hits", "rate"] as const) { const v = r[key]; if (v !== null) { sum += place(key, v) * THEME_PARTS[key]; weight += THEME_PARTS[key]; } }
+    return weight ? Math.round(sum / weight) : 0;
+  });
+}
 export const PARTS = [
   { key: "growth", label: "Growth", weight: 35, hint: "Change in players over 24 hours, or since the first reading" },
   { key: "age", label: "Players for its age", weight: 25, hint: "Players now, compared with games released in the same period" },

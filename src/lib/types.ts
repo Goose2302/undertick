@@ -43,9 +43,12 @@ export interface MapGame { id: number; name: string; icon: string | null; genre:
 /** Un genere visto da chi deve decidere cosa costruire. */
 export interface GenreRow { name: string; games: number; active: number; hits: number; playing: number; rev: number; topShare: number; newShare: number; newHits: number; passMedian: number | null }
 export interface TrendRow { game: ExplorerRow; score: number; provisional: boolean; parts: Parts }
-/** Quanti giochi usciti negli ultimi 90 giorni hanno oggi almeno 1.000 giocatori, tra quelli in catalogo. */
-export interface HitRate { name: string; released: number; hits: number; rate: number }
-export interface Trending { rows: TrendRow[]; pool: number; matching: number; hitRates: HitRate[] }
+/**
+ * Un tema (il sottogenere di Roblox: Tycoon, Tower Defense…). `score` è il voto del tema (themeScores), `growth` la crescita in 24 ore del suo gioco tipico con almeno 1.000 giocatori, in % rispetto al gioco tipico di tutti i temi.
+ * `started` sono i giochi usciti negli ultimi 90 giorni che hanno superato 100.000 visite, `hits` quelli tra loro con almeno 1.000 giocatori adesso; `rate` è null sotto i 30 giochi.
+ */
+export interface ThemeRow { name: string; genre: string; score: number; growth: number | null; games: number; playing: number; started: number; hits: number; rate: number | null; top: { id: number; name: string; icon: string | null }[] }
+export interface Trending { rows: TrendRow[]; pool: number; matching: number; themes: ThemeRow[] }
 export interface ChartList { id: string; name: string; at: string; rows: (ExplorerRow & { rank: number })[] }
 
 export interface Overview {
