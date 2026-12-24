@@ -19,9 +19,12 @@ Anteprima del 24 dicembre: commit `1278cf9` (il tag `anteprima-2026-12-24` non s
 - Nella scheda di un gioco: ogni pass confrontato con il prezzo solito del suo tipo e genere (la logica è già in `src/lib/passes.ts`).
 - Prezzi dei pass nei giochi che guadagnano di più: per ora no, perché la nostra stima delle revenue parte proprio dal prezzo dei pass e il risultato si confermerebbe da solo.
 - Pass che mancano: i tipi di pass che i giochi simili vendono e il tuo no.
+- Eventi ufficiali di Roblox segnati sui grafici e in Trending: durante un evento i giochi partner salgono per l'evento, non per il tema. Il primo è Giftsplosion, dal 17 al 31 dicembre 2026, con 29 giochi partner.
 
 ## Da migliorare
 
+- Revenue: dal 15 dicembre 2026 Roblox mostra annunci prima dell'ingresso nei giochi gratuiti (prima a pochi utenti da telefono) e dà il 70% allo sviluppatore. La nostra stima conta solo gli acquisti. Da rivedere quando escono dati pubblici: i resoconti per gli sviluppatori sono attesi a metà gennaio. Fonte: devforum.roblox.com/t/5032249
+- Dal 14 gennaio 2027 gli ID dei giochi nuovi non saranno più in ordine di creazione. Il codice non usa quell'ordine: non aggiungere funzioni che ci contano. Fonte: devforum.roblox.com/t/5038569
 - L'aggiornamento automatico e i suoni non sono ancora stati provati da noi su Windows.
 - Live: quando le letture arrivano a ondate, i minuti in mezzo sono fermi.
 
