@@ -21,7 +21,7 @@ Data lives in `.undertick` in your user folder, so replacing the program with a 
 |---|---|
 | Overview, Games, Creators, Charts | the catalog, with search, filters and CSV export |
 | Trending | games with 1,000+ players ordered by a success score from 0 to 100, our own estimate, and themes (Roblox subgenres) with their success rate (`src/lib/success.ts`) |
-| Live | total players and the top 12 moving as readings arrive, also full screen |
+| Live | a live chart of the last 5 or 15 minutes for any of the top 12 games (the same chart is on every game page), total players and the top 12 moving as readings arrive, also full screen |
 | Map | the 120 biggest games by players, estimated revenue or visits, colored by change |
 | Genres | demand, competition and how many players are in games released in the last 12 months |
 | Pass prices | what game passes cost by genre and by kind of pass, and where a price of yours falls. The kind is read from the name of the pass (`src/lib/passes.ts`) |
@@ -91,6 +91,7 @@ With `DATABASE_URL` set, `UNDERTICK_SECRET` is required to connect My Games, and
 ## Rhythm and limits
 
 - **Readings by size.** Every 5 minutes above 10,000 players, 15 minutes from 1,000 to 9,999, 1 hour from 100 to 999, 6 hours from 1 to 99. Empty games start at 24 hours and double up to 30 days.
+- **Live charts.** A game open in a page is read every 5 seconds, the 100 biggest once a minute (kept in memory only). Roblox publishes a new count every minute or two, and its servers alternate between the old and the new number for a while: `src/lib/steady.ts` drops those jumps.
 - **Item lists.** On opening the Sales tab if older than 10 minutes, then hourly for 14 days. Daily for games above 1,000 players.
 - **Roblox limits respected.** Each API has a minimum gap between requests and waits as long as `Retry-After` asks after a 429 (`src/server/sources/`).
 - **Retention.** Single readings 14 days, hourly averages 120 days, daily averages forever.
