@@ -2,6 +2,8 @@
 
 ## In attesa del sì
 
+Anteprima del 24 dicembre: commit `1278cf9` (il tag `anteprima-2026-12-24` non si è potuto caricare su GitHub, errore 403).
+
 - 3.836 giochi in più nel catalogo (raccolta del 24 dicembre): 48.336 in tutto.
 - Pagina "Pass prices": quanto costano i game pass nei giochi veri, per genere e per tipo di pass (VIP, 2x soldi, admin…). Scrivi un prezzo e vedi quanti giochi chiedono di più o di meno.
 - Correzioni sul telefono: nomi leggibili in Genres, in Compare e fra i giochi che guadagnano di più; niente più scritte tagliate in Trending e in Pass prices.
