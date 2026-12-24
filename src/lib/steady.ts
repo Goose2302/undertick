@@ -11,15 +11,21 @@ const RECENT = 4 * 60_000, ABSENT = 60_000;
 export class Steady {
   readonly list: Stretch[] = [];
   private last = 0;
+  /** Letture di fila in cui il numero nuovo non compare, e da quando. */
+  private miss = { n: 0, from: 0 };
   constructor(private keep = 20 * 60_000) {}
 
   /** Aggiunge una lettura. Restituisce true quando il numero è cambiato. */
   push(at: number, playing: number): boolean {
     if (at <= this.last) return false;
-    const gap = this.last ? at - this.last : 0, cur = this.list.at(-1);
+    const cur = this.list.at(-1);
     this.last = at;
-    if (cur?.[2] === playing) { cur[1] = at; return false; }
-    if (cur && at - cur[1] < Math.max(ABSENT, gap * 2.5) && this.list.slice(0, -1).some((s) => s[2] === playing && at - s[1] < RECENT)) return false;
+    if (cur?.[2] === playing) { cur[1] = at; this.miss.n = 0; return false; }
+    if (this.list.slice(0, -1).some((s) => s[2] === playing && at - s[1] < RECENT)) {
+      if (!this.miss.n++) this.miss.from = at;
+      if (this.miss.n < 3 || at - this.miss.from < ABSENT) return false;
+    }
+    this.miss.n = 0;
     this.list.push([at, at, playing]);
     while (this.list.length > 1 && this.list[1]![0] < at - this.keep) this.list.shift(); // resta sempre un punto prima della finestra
     return true;

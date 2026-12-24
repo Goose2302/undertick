@@ -13,8 +13,9 @@ describe("letture ravvicinate", () => {
     expect(feed([[0, 411066], [4, 414348], [7, 411066], [11, 414348], [23, 411066], [29, 414348], [61, 411066], [64, 414348], [105, 410905], [107, 414348], [127, 410905], [133, 414348], [139, 410905]])).toEqual([411066, 414348, 410905]);
   });
   it("accetta un numero che torna davvero", () => {
-    expect(feed([[0, 5], [5, 6], [10, 6], [15, 5], [40, 5], [66, 5], [71, 5]])).toEqual([5, 6, 5]);
+    expect(feed([[0, 5], [5, 6], [10, 6], [15, 5], [40, 5], [66, 5], [76, 5]])).toEqual([5, 6, 5]);
     expect(feed([[0, 5], [60, 6], [120, 5], [180, 5], [240, 5]])).toEqual([5, 6, 5]); // una lettura al minuto
+    expect(feed([[0, 5], [20, 6], [90, 5], [95, 5], [100, 6]])).toEqual([5, 6]); // dopo una pausa il numero vecchio non passa per nuovo
   });
   it("tiene un punto prima della finestra e scarta letture fuori ordine", () => {
     const s = new Steady(60_000); for (let i = 0; i < 10; i++) s.push(T + i * 30_000, i);
