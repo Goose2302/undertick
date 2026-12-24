@@ -13,7 +13,7 @@ import { useNow } from "./providers";
 
 export const LIVE_SPANS = [["now", "Now", 5], ["15m", "15m", 15]] as const;
 export type LiveSpan = (typeof LIVE_SPANS)[number][0];
-const EVERY = 5000, LATE = 25_000, H = 300, TOP = 26, FOOT = 26, RIGHT = 18, TICKS = 6;
+const EVERY = 5000, LATE = 25_000, H = 300, TOP = 26, FOOT = 26, BASE = 26, RIGHT = 18, TICKS = 6;
 const clock = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), exact = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
 /** Linea dal vivo di un gioco: scorre con l'orologio e finisce in un pallino che pulsa finché le letture arrivano. */
@@ -65,7 +65,7 @@ function Moving({ line, readAt, late, ms, label }: { line: LiveLine["line"]; rea
       const v = view(d.line, d.late ? d.readAt : now, now, d.ms);
       const ease = (a: number, b: number) => (Number.isNaN(a) || Math.abs(b - a) < 1e-3 ? b : a + (b - a) * k);
       lo = ease(lo, v.lo); hi = ease(hi, v.hi); end = ease(end, v.end); span = ease(span, now - v.from);
-      const t0 = now - span, x = (t: number) => ((t - t0) / span) * W, y = (n: number) => floor - 14 - ((n - lo) / (hi - lo)) * (floor - 14 - TOP);
+      const t0 = now - span, x = (t: number) => ((t - t0) / span) * W, y = (n: number) => floor - BASE - ((n - lo) / (hi - lo)) * (floor - BASE - TOP);
       // Il tratto finale sale o scende verso il numero nuovo invece di saltare.
       const pts = v.points.map(([t, n], i) => [x(t), y(i >= v.points.length - v.tail ? end : n)] as const), path = pts.map(([a, b], i) => `${i ? "L" : "M"}${a.toFixed(1)} ${b.toFixed(1)}`).join("");
       const [ex, ey] = pts.at(-1)!;
@@ -111,7 +111,7 @@ function Moving({ line, readAt, late, ms, label }: { line: LiveLine["line"]; rea
         <g ref={ticks} fill="var(--color-soft)" fontSize="12" textAnchor="middle" className="num">{Array.from({ length: TICKS }, (_, i) => <text key={i} y={H - 6} visibility="hidden" />)}</g>
       </svg>
       <span ref={high} aria-hidden="true" className="num absolute left-0 top-0 rounded bg-panel/70 px-1 text-[12px] text-soft" /><span ref={low} aria-hidden="true" className="num absolute left-0 top-0 rounded bg-panel/70 px-1 text-[12px] text-soft" />
-      <span ref={dot} aria-hidden="true" className="pointer-events-none absolute left-0 top-0"><i className={`absolute -left-[5px] -top-[5px] size-2.5 rounded-full ${late ? "bg-warn" : "live-dot live-tip bg-up"}`} /></span>
+      <span ref={dot} aria-hidden="true" className="pointer-events-none absolute left-0 top-0"><span className="absolute -left-[5px] -top-[5px]"><i className={`block size-2.5 rounded-full ${late ? "bg-warn" : "live-dot live-tip bg-up"}`} /></span></span>
       <div ref={tip} aria-hidden="true" className="num pointer-events-none invisible absolute left-0 top-0 whitespace-nowrap rounded-md bg-raise px-2 py-0.5 text-[13px]" />
     </div>
   );
