@@ -1,9 +1,9 @@
 /**
  * Decide ogni quanto ricampionare un gioco.
  *
- * games.roblox.com/v1/games accetta 50 id a richiesta. Con una richiesta ogni 3,5 s si leggono circa
- * 860 giochi al minuto: con 45.000 giochi in catalogo le fasce qui sotto ne chiedono poco più della metà,
- * il resto serve a recuperare quando il computer è rimasto spento.
+ * games.roblox.com/v1/games accetta 50 id a richiesta. Con una richiesta ogni 6,5 s si leggono circa
+ * 460 giochi al minuto: con 45.000 giochi in catalogo le fasce qui sotto ne chiedono circa 500. I giochi grandi hanno la precedenza,
+ * quindi a restare indietro sono solo i più piccoli.
  */
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 

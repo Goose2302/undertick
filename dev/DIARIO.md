@@ -17,7 +17,7 @@
 
 ## Da migliorare
 
-- Live: Roblox pubblica un numero nuovo di giocatori ogni 1-2 minuti circa, e per un po' alterna quello nuovo e quello vecchio. Noi leggiamo ogni 5 secondi e scartiamo i ritorni (`src/lib/steady.ts`). L'elenco dei server sarebbe più fine ma ammette 3 richieste al minuto. Oltre circa 1.000 giochi al minuto `/v1/games` risponde 429 anche se dichiara 300 richieste: raccolta e grafici live insieme devono starci dentro. Misurato il 24 dicembre 2026.
+- Live: Roblox pubblica un numero nuovo di giocatori ogni 1-2 minuti circa, e per un po' alterna quello nuovo e quello vecchio. Noi leggiamo ogni 5 secondi e scartiamo i ritorni (`src/lib/steady.ts`). L'elenco dei server sarebbe più fine ma ammette 3 richieste al minuto. Oltre 550 giochi al minuto `/v1/games` risponde 429 anche se dichiara 300 richieste: raccolta e grafici live insieme devono starci dentro. Misurato il 24 dicembre 2026.
 - Revenue: dal 15 dicembre 2026 Roblox mostra annunci prima dell'ingresso nei giochi gratuiti (prima a pochi utenti da telefono) e dà il 70% allo sviluppatore. La nostra stima conta solo gli acquisti. Da rivedere quando escono dati pubblici: i resoconti per gli sviluppatori sono attesi a metà gennaio. Fonte: devforum.roblox.com/t/5032249
 - Dal 14 gennaio 2027 gli ID dei giochi nuovi non saranno più in ordine di creazione. Il codice non usa quell'ordine: non aggiungere funzioni che ci contano. Fonte: devforum.roblox.com/t/5038569
 - L'aggiornamento automatico e i suoni non sono ancora stati provati da noi su Windows.
