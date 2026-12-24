@@ -2,14 +2,6 @@
 
 ## In attesa del sì
 
-Anteprima del 24 dicembre: commit `1278cf9` (il tag `anteprima-2026-12-24` non si è potuto caricare su GitHub, errore 403).
-
-- 3.836 giochi in più nel catalogo (raccolta del 24 dicembre): 48.336 in tutto.
-- Pagina "Pass prices": quanto costano i game pass nei giochi veri, per genere e per tipo di pass (VIP, 2x soldi, admin…). Scrivi un prezzo e vedi quanti giochi chiedono di più o di meno.
-- Correzioni sul telefono: nomi leggibili in Genres, in Compare e fra i giochi che guadagnano di più; niente più scritte tagliate in Trending e in Pass prices.
-- "Over 1,000 online" nella panoramica apre tutti i giochi sopra 1.000 giocatori (prima lasciava fuori quelli sopra 10.000).
-- Games, ordinati per variazione a 7 giorni o più: finché manca lo storico si vedono prima i giochi più giocati, con una riga che lo spiega (prima uscivano giochi vuoti a caso).
-
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
@@ -34,6 +26,7 @@ Anteprima del 24 dicembre: commit `1278cf9` (il tag `anteprima-2026-12-24` non s
 
 ## Pubblicate
 
+- 0.7.0: pagina Pass prices con i prezzi dei game pass per genere e per tipo; 3.836 giochi in più (48.336 in tutto); testi tagliati corretti sul telefono; "Over 1,000 online" apre tutti i giochi sopra 1.000 giocatori; lista per variazione più chiara quando manca lo storico.
 - 0.6.0: temi di tendenza nella pagina Trending, con voto e percentuale di successo.
 - 0.5.0: pagina Trending con punteggio di successo da 0 a 100 e percentuale di giochi nuovi riusciti per genere; 171 giochi che mancavano nel catalogo.
 - 0.4.1: aggiornamento automatico all'avvio.
