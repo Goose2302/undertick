@@ -17,7 +17,7 @@ const label = (name: string) => (name === "All" ? "No genre chosen" : name);
 const pct = (v: number) => `${v.toFixed(v < 10 ? 1 : 0)}%`;
 const COLS: [Key, string, string, (g: GenreRow) => string, string][] = [
   ["playing", "Players", "Players online now", (g) => fmtCompact(g.playing), ""], ["rev", "Est. revenue per day", "Sum of the estimates", (g) => fmtUsd(g.rev), "hidden sm:table-cell"], ["active", "Active games", "Games with at least 10 players now", (g) => fmtInt(g.active), "hidden md:table-cell"],
-  ["perGame", "Players per active game", "Demand for each game competing for it", (g) => fmtInt(perGame(g)), ""], ["topShare", "Held by top 3", "Share of players in the three biggest games", (g) => pct(g.topShare), "hidden lg:table-cell"],
+  ["perGame", "Players per active game", "Demand for each game competing for it", (g) => fmtInt(perGame(g)), "hidden sm:table-cell"], ["topShare", "Held by top 3", "Share of players in the three biggest games", (g) => pct(g.topShare), "hidden lg:table-cell"],
   ["newShare", "In new games", "Share of players in games released in the last 12 months", (g) => pct(g.newShare), ""], ["newHits", "New hits", "Games from the last 12 months with 1,000+ players now", (g) => fmtInt(g.newHits), "hidden lg:table-cell"], ["passMedian", "Median pass price", "Median of the games with 100+ players", (g) => (g.passMedian === null ? "–" : `${fmtInt(g.passMedian)} R$`), "hidden xl:table-cell"],
 ];
 

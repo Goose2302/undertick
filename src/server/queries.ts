@@ -8,7 +8,7 @@ import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type Creat
 
 export const explorerParams = z.object({
   q: z.string().trim().max(80).default(""),
-  tier: z.enum(["all", "live", "zero", "dormant", "dead", "low", "mid", "high"]).default("all"),
+  tier: z.enum(["all", "live", "big", "zero", "dormant", "dead", "low", "mid", "high"]).default("all"),
   like: z.coerce.number().int().min(0).max(100).default(0),
   age: z.enum(["any", "new", "30d", "1y", "old"]).default("any"),
   upd: z.enum(["any", "7d", "30d", "90d", "stale"]).default("any"),
@@ -32,7 +32,7 @@ const deltaCols = (tf: Timeframe) => `${DELTA[tf]} AS delta, ${tf === "24h" ? `C
 const DORMANT = `s.playing=0 AND s.first_sample_at < now() - interval '7 days' AND (s.last_active_at IS NULL OR s.last_active_at < now() - interval '7 days')`;
 const DEAD = `s.playing=0 AND s.first_sample_at < now() - interval '30 days' AND (s.last_active_at IS NULL OR s.last_active_at < now() - interval '30 days') AND u.updated_at < now() - interval '180 days'`;
 const TIER_SQL = {
-  live: "s.playing > 0", zero: "s.playing=0", dormant: DORMANT, dead: DEAD,
+  live: "s.playing > 0", big: "s.playing >= 1000", zero: "s.playing=0", dormant: DORMANT, dead: DEAD,
   low: "s.playing BETWEEN 1 AND 999", mid: "s.playing BETWEEN 1000 AND 9999", high: "s.playing >= 10000",
 };
 const AGE_SQL = {
@@ -104,7 +104,9 @@ function select(p: ExplorerParams) {
   const cond = where.join(" AND ");
   const delta = DELTA[p.tf];
   const col = { playing: "s.playing", delta, visits: "s.visits", vday: "s.visits_day", revenue: "s.rev_mid", rating: "s.like_ratio", age: "u.created_at", updated: "u.updated_at", name: "lower(u.name)" }[p.sort];
-  return { cond, args, arg, order: `${col} ${p.dir === "asc" ? "ASC" : "DESC"} NULLS LAST, s.universe_id` };
+  // Finché manca lo storico la variazione è vuota per tutti: allora contano i giocatori, non il numero del gioco.
+  const then = p.sort === "delta" ? "s.playing DESC NULLS LAST, " : "";
+  return { cond, args, arg, order: `${col} ${p.dir === "asc" ? "ASC" : "DESC"} NULLS LAST, ${then}s.universe_id` };
 }
 
 export async function explorer(db: Db, p: ExplorerParams): Promise<ExplorerPage> {

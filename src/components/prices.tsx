@@ -45,7 +45,7 @@ function Check({ k }: { k: PassKindRow }) {
   return (
     <section className="panel grid grid-cols-1 lg:grid-cols-[22rem_minmax(0,1fr)]" aria-labelledby="check">
       <div className="min-w-0 border-b border-line p-5 lg:border-r lg:border-b-0"><h2 id="check" className="text-[16px] font-semibold">Check a price</h2><p className="mt-0.5 text-[13px] text-soft">{k.label}, {fmtInt(k.games)} games</p>
-        <label className="mt-5 flex items-center justify-between gap-3"><span>Your price in Robux</span><input type="number" inputMode="numeric" min={1} max={1_000_000} className="ctl num w-28 text-right !text-[18px] font-semibold" value={price || ""} onChange={(e) => setPrice(Math.min(1_000_000, Math.max(0, Math.round(Number(e.target.value)))))} /></label>
+        <label className="mt-5 flex items-center justify-between gap-3"><span>Your price in Robux</span><input type="number" inputMode="numeric" min={1} max={1_000_000} className="ctl num w-36 text-right !text-[18px] font-semibold" value={price || ""} onChange={(e) => setPrice(Math.min(1_000_000, Math.max(0, Math.round(Number(e.target.value)))))} /></label>
         <input type="range" className="range mt-2" min={0} max={STEPS} step={1} value={Math.round(toStep(price))} aria-label="Your price" aria-valuetext={`${fmtInt(price)} Robux`} style={{ "--fill": `${toStep(price)}%` } as React.CSSProperties} onChange={(e) => slide(Number(e.target.value))} />
         {price > 0 ? <div className="mt-4">
           <p className="text-[20px] leading-tight font-semibold tracking-tight">{where}</p><p className="num mt-1 text-soft">Half of the games ask {robux(k.low)} to {robux(k.high)}, the middle one {robux(k.mid)}.</p>

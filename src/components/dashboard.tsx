@@ -28,7 +28,7 @@ export function Dashboard() {
         <div className="grid gap-5 xl:grid-cols-2">
           <List title="Most played now" href="/games" rows={lists.data?.top} col="playing" empty="Data collection has just started." />
           <List title="Highest estimated revenue" href="/games?sort=revenue" rows={lists.data?.earning} col="revenue" empty="Data collection has just started." />
-          <List title="Rising, 1,000+ players" href="/games?sort=delta" rows={lists.data?.rising} col="delta" empty="This needs two readings an hour apart. Keep Undertick open and check back soon." />
+          <List title="Rising, 1,000+ players" href="/games?tier=big&sort=delta" rows={lists.data?.rising} col="delta" empty="This needs two readings an hour apart. Keep Undertick open and check back soon." />
           <List title="Released in the last 30 days" href="/games?age=new" rows={lists.data?.fresh} col="playing" empty="No recent releases in the catalog." />
         </div>
       )}
@@ -42,7 +42,7 @@ function Totals({ o }: { o?: Overview }) {
     ["Players online", o ? o.ccu : null, fmtInt, "sum of the last reading", "/games"],
     ["Games in the catalog", o ? o.games : null, fmtInt, o ? `by ${fmtInt(o.creators)} creators` : "", "/games"],
     ["With players now", played, fmtInt, o ? `${fmtInt(o.tiers.zero.games)} are empty` : "", "/games?tier=live"],
-    ["Over 1,000 online", o ? o.tiers.mid.games + o.tiers.high.games : null, fmtInt, o ? `${fmtInt(o.tiers.high.games)} over 10,000` : "", "/games?tier=mid"],
+    ["Over 1,000 online", o ? o.tiers.mid.games + o.tiers.high.games : null, fmtInt, o ? `${fmtInt(o.tiers.high.games)} over 10,000` : "", "/games?tier=big"],
     ["Visits per day", o ? o.visitsDay : null, fmtCompact, "across the catalog", "/games?sort=vday"],
   ];
   return (
@@ -99,13 +99,13 @@ function List({ title, href, rows, col, empty }: { title: string; href: string; 
       <header className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2"><h2 className="text-[16px] font-semibold">{title}</h2><Link href={href} className="shrink-0 text-[13px] text-soft underline underline-offset-3 hover:text-ink">See all</Link></header>
       {rows && !rows.length ? <p className="px-4 pb-5 text-soft">{empty}</p> : (
         <table className="data">
-          <thead><tr><th className="w-8 text-right !pr-0">#</th><th className="text-left">Game</th><th className="text-right">{col === "revenue" ? "Est. revenue per day" : "Players"}</th><th className="text-right">{col === "revenue" ? "Players" : "24h"}</th><th className="hidden text-left sm:table-cell">Trend</th></tr></thead>
+          <thead><tr><th className="w-8 text-right !pr-0">#</th><th className="text-left">Game</th><th className="text-right">{col === "revenue" ? "Est. revenue per day" : "Players"}</th><th className={`text-right ${col === "revenue" ? "hidden sm:table-cell" : ""}`}>{col === "revenue" ? "Players" : "24h"}</th><th className="hidden text-left sm:table-cell">Trend</th></tr></thead>
           <tbody>
             {rows?.map((g, i) => (
               <motion.tr key={g.id} layout="position" transition={{ type: "spring", stiffness: 300, damping: 34 }} className="relative">
                 <td className="num !pr-0 text-right text-soft">{i + 1}</td><td className="w-full max-w-0"><GameName g={g} /></td>
                 <td className="text-right font-semibold">{col === "revenue" ? <Revenue rev={g.rev} /> : <Playing g={g} />}</td>
-                <td className="text-right">{col === "revenue" ? <Playing g={g} /> : <Delta v={g.delta} from={g.deltaFrom} />}</td>
+                <td className={`text-right ${col === "revenue" ? "hidden sm:table-cell" : ""}`}>{col === "revenue" ? <Playing g={g} /> : <Delta v={g.delta} from={g.deltaFrom} />}</td>
                 <td className="hidden sm:table-cell"><Spark data={g.spark} /></td>
               </motion.tr>
             )) ?? Array.from({ length: 10 }, (_, i) => <tr key={i}><td colSpan={5}><span className="skeleton block h-9" /></td></tr>)}

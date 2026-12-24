@@ -48,6 +48,8 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     const ids = async (o: object) => (await explorer(db, P(o))).rows.map((x) => x.id);
     expect(await ids({ tier: "zero" })).toEqual([2]); expect(await ids({ tier: "low" })).toEqual([4]);
     expect(await ids({ tier: "mid" })).toEqual([1]); expect(await ids({ tier: "high" })).toEqual([3]);
+    expect(await ids({ tier: "big" })).toEqual([3, 1]); // la voce "Over 1,000 online" conta anche i giochi sopra 10.000
+    for (const dir of ["asc", "desc"]) expect(await ids({ sort: "delta", tf: "12m", dir })).toEqual([3, 1, 4, 2]); // senza storico di un anno valgono i giocatori
     expect(await ids({ tier: "dormant" })).toEqual([]);
     expect(await ids({ q: "gioco 3" })).toEqual([3]); expect(await ids({ q: "%" })).toEqual([]);
     for (const sort of ["delta", "visits", "revenue", "rating", "age", "updated", "name"]) for (const tf of ["7d", "30d", "6m", "12m", "ALL"]) expect((await ids({ sort, tf, like: 50, age: "old", upd: "stale", fmt: "m", genre: "RPG" })).length).toBe(4);

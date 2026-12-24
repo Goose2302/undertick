@@ -130,7 +130,7 @@ export function GamePicker({ exclude, onPick, up = true }: { up?: boolean; exclu
   const rows = term.length > 1 ? (r.data?.rows ?? []).filter((x) => !exclude.includes(x.id)).slice(0, 6) : [];
   return (
     <div className="relative">
-      <input type="search" className="ctl w-60" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); }} placeholder="Compare with another game" aria-label="Find a game to compare" />
+      <input type="search" className="ctl w-68 max-w-full" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); }} placeholder="Compare with another game" aria-label="Find a game to compare" />
       {rows.length > 0 && <ul className={`absolute ${up ? "bottom-full mb-1" : "top-full mt-1"} left-0 z-20 w-72 animate-rise overflow-hidden rounded-xl border border-line bg-raise p-1`}>{rows.map((g) => <li key={g.id}><button type="button" className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-line" onClick={() => { onPick(g); setQ(""); setTerm(""); }}><GameIcon g={g} size={28} /><span className="min-w-0 flex-1 truncate">{g.name}</span><span className="num text-[13px] text-soft">{fmtCompact(g.playing)}</span></button></li>)}</ul>}
     </div>
   );

@@ -48,6 +48,7 @@ export function Games() {
         <div className="flex flex-wrap items-center gap-2"><a href={`/api/export?${query}`} download onClick={() => sound.play("select")} className="ctl inline-flex items-center gap-2" title="Up to 5,000 rows, with the current filters"><Download className="size-4" aria-hidden="true" />Export CSV</a>
         <div className="seg" role="group" aria-label="Change period">{TIMEFRAMES.map((t, i) => <button key={t} type="button" aria-pressed={f.tf === t} onClick={() => { sound.play("step", i); set({ tf: t }); }}>{t === "ALL" ? "All" : t}</button>)}</div></div>
       </div>
+      {f.tf !== "24h" && rows.length > 0 && rows.every((r) => r.delta === null) && <p className="mb-3 text-[13px] text-soft">{f.tf === "ALL" ? "The change since the first reading" : `The change over ${f.tf}`} is not known yet for these games: Undertick needs to collect more readings first.</p>}
       {list.isError ? <LoadError what="The list" error={list.error} retry={() => void list.refetch()} />
         : !list.isPending && !rows.length ? <Empty q={f.q} />
         : (
@@ -74,6 +75,9 @@ export function Games() {
 function Tiers({ tier, onPick }: { tier: string; onPick: (t: string) => void }) {
   const { data: o } = useOverview();
   const items: [string, string, number | undefined][] = [["all", "All", o?.games], ["high", "10,000+", o?.tiers.high.games], ["mid", "1,000–9,999", o?.tiers.mid.games], ["low", "1–999", o?.tiers.low.games], ["zero", "Empty", o?.tiers.zero.games], ["dormant", "Empty for 7 days", o?.dormant], ["dead", "Abandoned", o?.dead]];
+  // Fasce aperte dalla panoramica: si mostrano solo quando sono scelte, così si vede quale filtro è attivo.
+  if (o && tier === "live") items.splice(1, 0, ["live", "With players", o.tiers.low.games + o.tiers.mid.games + o.tiers.high.games]);
+  if (o && tier === "big") items.splice(1, 0, ["big", "1,000+", o.tiers.mid.games + o.tiers.high.games]);
   return (
     <div role="group" aria-label="Player range" className="mt-4 flex gap-6 overflow-x-auto border-b border-line">
       {items.map(([k, label, n]) => (

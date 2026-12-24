@@ -4,6 +4,9 @@
 
 - 3.836 giochi in più nel catalogo (raccolta del 24 dicembre): 48.336 in tutto.
 - Pagina "Pass prices": quanto costano i game pass nei giochi veri, per genere e per tipo di pass (VIP, 2x soldi, admin…). Scrivi un prezzo e vedi quanti giochi chiedono di più o di meno.
+- Correzioni sul telefono: nomi leggibili in Genres, in Compare e fra i giochi che guadagnano di più; niente più scritte tagliate in Trending e in Pass prices.
+- "Over 1,000 online" nella panoramica apre tutti i giochi sopra 1.000 giocatori (prima lasciava fuori quelli sopra 10.000).
+- Games, ordinati per variazione a 7 giorni o più: finché manca lo storico si vedono prima i giochi più giocati, con una riga che lo spiega (prima uscivano giochi vuoti a caso).
 
 ## Idee
 
