@@ -7,7 +7,7 @@ import { openDb, type Db } from "@/server/db";
 import { claimDue, enqueueFound, enqueueUniverses, ingestBatch, saveStores } from "@/server/ingest/ingest";
 import { nextItems, saveItems } from "@/server/ingest/items";
 import { importSeed, saveCharts } from "@/server/ingest/seed";
-import { activity, chart, creatorParams, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, overview, peerBenchmark, series } from "@/server/queries";
+import { activity, chart, creatorParams, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, overview, peerBenchmark, series, trending, trendingParams } from "@/server/queries";
 import type { GameSnapshot } from "@/server/sources/types";
 
 /** Gira su PGlite in memoria. Con TEST_DATABASE_URL gira anche su Postgres/Timescale (database vuoto). */
@@ -115,6 +115,17 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(q).toMatchObject({ games: 20, active: 20, hits: 0, playing: 2100 }); expect(q.topShare).toBeCloseTo(570 / 21); expect(q.newShare).toBeCloseTo(550 / 21);
     const near = await nearRevenue(db, 1); expect(near).toHaveLength(5); for (let i = 1; i < 5; i++) expect(near[i - 1]!.rev!.mid).toBeGreaterThanOrEqual(near[i]!.rev!.mid);
     await db.query("DELETE FROM universes WHERE universe_id BETWEEN 700 AND 719");
+  });
+  it("mette in fila i giochi di tendenza senza inventare la crescita che manca", async () => {
+    await enqueueUniverses(db, Array.from({ length: 60 }, (_, i) => 800 + i), "manual");
+    await ingestBatch(db, [], Array.from({ length: 60 }, (_, i) => snap(800 + i, i < 6 ? 5000 : 5, { genre: "Quiz", createdAt: new Date(now - 10 * DAY).toISOString() })), new Date(now));
+    const t = await trending(db, trendingParams.parse({}));
+    expect(t.pool).toBe(t.matching); expect(t.rows.every((r) => r.game.playing! >= 1000 && r.score >= 0 && r.score <= 100)).toBe(true);
+    for (let i = 1; i < t.rows.length; i++) expect(t.rows[i - 1]!.score).toBeGreaterThanOrEqual(t.rows[i]!.score);
+    expect(t.rows.find((r) => r.game.id === 1)).toMatchObject({ provisional: false }); expect(t.rows.find((r) => r.game.id === 800)).toMatchObject({ provisional: true, parts: { growth: null } });
+    expect(t.hitRates).toEqual([{ name: "Quiz", released: 60, hits: 6, rate: 10 }]);
+    const quiz = await trending(db, trendingParams.parse({ genre: "Quiz", age: "30d" })); expect(quiz).toMatchObject({ pool: t.pool, matching: 6 }); expect(quiz.rows[0]!.score).toBe(t.rows.find((r) => r.game.id === quiz.rows[0]!.game.id)!.score);
+    await db.query("DELETE FROM universes WHERE universe_id BETWEEN 800 AND 859");
   });
   it("riunisce le attività, somma i creator ed esporta senza formule", async () => {
     expect((await activity(db, [4])).filter((a) => a.item).map((a) => a.kind).sort()).toEqual(["gone", "new", "price"]);

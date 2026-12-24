@@ -1,4 +1,5 @@
 import type { Basis } from "./revenue.ts";
+import type { Parts } from "./success.ts";
 
 export const TIMEFRAMES = ["24h", "7d", "30d", "6m", "12m", "ALL"] as const;
 export type Timeframe = (typeof TIMEFRAMES)[number];
@@ -41,6 +42,10 @@ export interface ActivityRow { at: string; id: number; game: string; kind: "upda
 export interface MapGame { id: number; name: string; icon: string | null; genre: string | null; playing: number; visitsDay: number; rev: number; delta: number | null }
 /** Un genere visto da chi deve decidere cosa costruire. */
 export interface GenreRow { name: string; games: number; active: number; hits: number; playing: number; rev: number; topShare: number; newShare: number; newHits: number; passMedian: number | null }
+export interface TrendRow { game: ExplorerRow; score: number; provisional: boolean; parts: Parts }
+/** Quanti giochi usciti negli ultimi 90 giorni hanno oggi almeno 1.000 giocatori, tra quelli in catalogo. */
+export interface HitRate { name: string; released: number; hits: number; rate: number }
+export interface Trending { rows: TrendRow[]; pool: number; matching: number; hitRates: HitRate[] }
 export interface ChartList { id: string; name: string; at: string; rows: (ExplorerRow & { rank: number })[] }
 
 export interface Overview {

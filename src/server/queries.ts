@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { Db } from "./db.ts";
 import { TF } from "../lib/timeframes.ts";
 import type { Basis } from "../lib/revenue.ts";
-import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Overview, type Point, type Series, type Timeframe } from "../lib/types.ts";
+import { MIN_PLAYERS, successScore, type Parts } from "../lib/success.ts";
+import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Overview, type Point, type Series, type Timeframe, type Trending } from "../lib/types.ts";
 
 export const explorerParams = z.object({
   q: z.string().trim().max(80).default(""),
@@ -155,6 +156,32 @@ export async function genreStats(db: Db, by: "genre" | "sub"): Promise<GenreRow[
     name: String(r.name), games: Number(r.games), active: Number(r.active), hits: Number(r.hits), playing: Number(r.playing), rev: Number(r.rev),
     topShare: Number(r.top3) / Number(r.playing) * 100, newShare: Number(r.fresh) / Number(r.playing) * 100, newHits: Number(r.new_hits), passMedian: num(r.median),
   }));
+}
+
+export const trendingParams = z.object({ genre: z.string().max(60).default(""), age: z.enum(["any", "30d", "1y"]).default("any") });
+/** Giochi con almeno 1.000 giocatori, in ordine di punteggio di successo (src/lib/success.ts). I filtri scelgono cosa mostrare, mai con chi si confronta. */
+export async function trending(db: Db, p: z.infer<typeof trendingParams>): Promise<Trending> {
+  const rank = (x: string, part = "") => `CASE WHEN ${x} IS NOT NULL THEN 100 * percent_rank() OVER (PARTITION BY ${part}${x} IS NULL ORDER BY ${x}) END`;
+  const [rows, rates] = await Promise.all([
+    db.query<Record<string, unknown>>(
+      `WITH g AS (SELECT ${COLS}, ${deltaCols("24h")}, u.created_at AS born, COALESCE(u.up_votes,0) AS ups, COALESCE(u.down_votes,0) AS downs ${FROM} WHERE u.gone_at IS NULL AND s.playing >= ${MIN_PLAYERS}),
+       m AS (SELECT sum(ups)::float8 / NULLIF(sum(ups + downs),0) AS avg FROM g),
+       v AS (SELECT g.*, CASE WHEN ups + downs > 0 THEN (ups + 200 * m.avg) / (ups + downs + 200) END AS liked,
+         CASE WHEN born > now() - interval '30 days' THEN 0 WHEN born > now() - interval '180 days' THEN 1 WHEN born > now() - interval '1 year' THEN 2 WHEN born > now() - interval '3 years' THEN 3 ELSE 4 END AS era FROM g, m)
+       SELECT v.*, ${rank("delta")} AS p_growth, ${rank("playing", "era, ")} AS p_age, ${rank("liked")} AS p_likes, ${rank("rev_mid")} AS p_revenue, ${rank("visits_day")} AS p_visits FROM v`),
+    db.query<{ name: string; released: number; hits: number }>(
+      `SELECT u.genre AS name, count(*)::int AS released, count(*) FILTER (WHERE s.playing >= ${MIN_PLAYERS})::int AS hits ${FROM}
+       WHERE u.gone_at IS NULL AND s.playing IS NOT NULL AND u.genre <> '' AND u.genre <> 'All' AND u.created_at > now() - interval '90 days' GROUP BY 1 HAVING count(*) >= 50`),
+  ]);
+  const days = { any: Infinity, "30d": 30, "1y": 365 }[p.age];
+  const all = rows.map((r) => {
+    const parts: Parts = { growth: num(r.p_growth), age: num(r.p_age), likes: num(r.p_likes), revenue: num(r.p_revenue), visits: num(r.p_visits) };
+    return { game: toRow(r), parts, ...successScore(parts) };
+  }).filter((r) => (!p.genre || r.game.genre === p.genre) && (days === Infinity || (r.game.createdAt !== null && Date.now() - Date.parse(r.game.createdAt) < days * 86_400_000)))
+    .sort((a, b) => b.score - a.score || (b.game.playing ?? 0) - (a.game.playing ?? 0));
+  const top = all.slice(0, 50);
+  await attachSparks(db, top.map((r) => r.game), "24h");
+  return { rows: top, pool: rows.length, matching: all.length, hitRates: rates.map((r) => ({ name: r.name, released: Number(r.released), hits: Number(r.hits), rate: Number(r.hits) / Number(r.released) * 100 })).sort((a, b) => b.rate - a.rate) };
 }
 
 /** Giochi veri con una stima vicina alla cifra data, per dare un metro al calcolatore. */

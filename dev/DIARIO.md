@@ -2,11 +2,8 @@
 
 ## In attesa del sì
 
+- Pagina Trending: giochi di tendenza con punteggio di successo da 0 a 100, il perché del voto e la percentuale di giochi nuovi riusciti per genere. (Anteprima già mandata ad Andrea il 24/12 dal thread principale: non chiederla di nuovo, la pubblica quel thread.)
 - 171 giochi che mancavano nel catalogo, il più grande con 15.460 giocatori.
-
-## In lavorazione (non prendere)
-
-- Pagina Trending con punteggio di successo da 0 a 100: la sta facendo il thread principale, chiesta da Andrea il 24/12.
 
 ## Idee
 
