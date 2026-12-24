@@ -2,6 +2,8 @@
 
 ## In attesa del sì
 
+- Stime revenue più accurate: i quasi 500 giochi in Top Earning prendono la cifra dalla posizione vera in classifica e dai guadagni dei creator pubblicati da Roblox. I primi salgono di circa il doppio, i giochi con tanti giocatori ma fuori classifica scendono.
+
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
@@ -15,6 +17,7 @@
 
 ## Da migliorare
 
+- Revenue: a ogni trimestrale di Roblox aggiornare `CREATOR_PAYOUT_DAY` in `src/lib/revenue.ts` e rilanciare `dev/taratura.ts`. La prossima è attesa a febbraio 2027.
 - Revenue: dal 15 dicembre 2026 Roblox mostra annunci prima dell'ingresso nei giochi gratuiti (prima a pochi utenti da telefono) e dà il 70% allo sviluppatore. La nostra stima conta solo gli acquisti. Da rivedere quando escono dati pubblici: i resoconti per gli sviluppatori sono attesi a metà gennaio. Fonte: devforum.roblox.com/t/5032249
 - Dal 14 gennaio 2027 gli ID dei giochi nuovi non saranno più in ordine di creazione. Il codice non usa quell'ordine: non aggiungere funzioni che ci contano. Fonte: devforum.roblox.com/t/5038569
 - L'aggiornamento automatico e i suoni non sono ancora stati provati da noi su Windows.

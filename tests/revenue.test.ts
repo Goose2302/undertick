@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basket, estimateDailyRevenue, fitToRank, formatFactor, medianPrice, purchaseRate, underCap, visitsFromPlayers } from "@/lib/revenue";
+import { basket, CREATOR_PAYOUT_DAY, earningAtRank, estimateDailyRevenue, formatFactor, medianPrice, purchaseRate, underCap, visitsFromPlayers } from "@/lib/revenue";
 const base = { visitsDay: 100_000, passMedian: 199, genre: "RPG", sub: null };
 describe("stima della revenue", () => {
   it("applica la formula dichiarata", () => {
@@ -18,12 +18,12 @@ describe("stima della revenue", () => {
     expect(estimateDailyRevenue({ ...base, visitsDay: 0 })).toEqual({ low: 0, mid: 0, high: 0 });
     for (const visitsDay of [null, NaN, -1]) expect(estimateDailyRevenue({ ...base, visitsDay })).toBeNull();
   });
-  it("rispetta l'ordine vero degli incassi spostando le stime il meno possibile", () => {
-    expect(fitToRank([100, 50, 10]).map(Math.round)).toEqual([100, 50, 10]);
-    expect(fitToRank([100, 10, 40, 5]).map(Math.round)).toEqual([100, 20, 20, 5]);
-    expect(fitToRank([])).toEqual([]);
-    const long = fitToRank([9, 80, 70, 5, 60, 50, 4, 30, 20, 25, 3, 10]);
-    for (let i = 1; i < long.length; i++) expect(long[i]!).toBeLessThan(long[i - 1]!);
+  it("dà ai primi in classifica le fasce di guadagno pubblicate da Roblox", () => {
+    const sum = (from: number, to: number) => { let t = 0; for (let r = from; r <= to; r++) t += earningAtRank(r); return t / CREATOR_PAYOUT_DAY; };
+    // Un creator può avere più giochi: i primi 10 giochi stanno poco sotto la quota dei primi 10 creator (39%).
+    expect(sum(1, 10)).toBeGreaterThan(0.33); expect(sum(1, 10)).toBeLessThan(0.39);
+    expect(sum(1, 476)).toBeLessThan(0.9); // il resto va ai giochi fuori classifica
+    for (let r = 2; r <= 476; r++) expect(earningAtRank(r)).toBeLessThan(earningAtRank(r - 1));
   });
   it("tiene chi è fuori classifica sotto l'ultimo che c'è, senza toccare i piccoli", () => {
     expect(underCap(100, 1000)).toBe(100); expect(underCap(300, 1000)).toBe(300); expect(underCap(1000, 1000)).toBe(650);

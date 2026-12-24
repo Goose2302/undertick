@@ -10,7 +10,7 @@ import { StarButton } from "./fx";
 import { Delta, GameName, LoadError, Playing, Revenue, Spark } from "./bits";
 
 const NOTE: Record<string, string> = {
-  "top-earning": "The real Roblox order by Robux spent in the last 7 days, on all devices. Roblox does not publish the amounts: our estimates follow this order.",
+  "top-earning": "The real Roblox order by Robux spent in the last 7 days, on all devices. Roblox does not publish the amounts: our estimates come from this order and from what Roblox says its top creators earn.",
   "top-playing-now": "The games with the most players according to Roblox.",
 };
 export function Charts() {

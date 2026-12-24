@@ -12,8 +12,10 @@
  *   si parte dai giocatori connessi e dal rapporto visite/giocatori misurato sul catalogo.
  * - quota che compra: 0,12% · 0,35% · 1% (minimo, centro, massimo), taratura pubblicata da RoTrack.
  * - spesa: prezzo mediano dei game pass in vendita, tra 49 e 499 Robux; 199 se il gioco non ne vende.
- * - ordine vero: per i giochi nella classifica Top Earning di Roblox la stima viene corretta finché rispetta
- *   quell'ordine (fitToRank); chi è fuori classifica resta sotto l'ultimo che c'è (underCap). RoTrack questo passaggio non lo descrive.
+ * - ordine vero: per i giochi nella classifica Top Earning di Roblox (quasi 500) questo calcolo non si usa: la cifra viene
+ *   dalla posizione (earningAtRank). Chi è fuori classifica resta sotto l'ultimo che c'è (underCap).
+ * - non contati: gli annunci all'ingresso dei giochi gratuiti, partiti il 15 dicembre 2026. Roblox dà il 70% allo sviluppatore
+ *   ma non ha pubblicato quanto rendono.
  * - tipo di gioco: −30% per i formati dove si compra poco, +30% per quelli a progressione.
  */
 export const CONVERSION = { low: 0.0012, mid: 0.0035, high: 0.01 };
@@ -53,28 +55,22 @@ export function purchaseRate(rev: RevenueEstimate | null, passMedian: number | n
   return { low: f(rev.low), mid: f(rev.mid), high: f(rev.high) };
 }
 /**
- * Roblox pubblica l'ordine vero dei giochi per Robux spesi negli ultimi 7 giorni (classifica Top Earning),
- * non le cifre. Date le stime in quell'ordine, le sposta finché non lo contraddicono: chi sta sopra non può
- * incassare meno di chi sta sotto. Prima una regressione isotona sui logaritmi, che fonde i vicini fuori
- * ordine; poi, dove ci sono abbastanza giochi, metà strada verso la curva che meglio lega incasso e posizione,
- * così i gruppi fusi tornano distinti. Il livello medio della classifica resta quello del modello.
+ * Quanto incassa al giorno chi sta in una certa posizione di Top Earning.
+ *
+ * Roblox pubblica l'ordine vero dei giochi per Robux spesi negli ultimi 7 giorni, non le cifre. Pubblica però quanto
+ * ricevono i creator: da luglio 2025 a giugno 2026 circa 1,7 miliardi di dollari, in media 65,7 milioni ai primi 10,
+ * 10,8 ai primi 100 e 1,4 ai primi 1.000 (RDC 2026). La curva è quella che, sommando i giochi di ogni creator,
+ * ridà quelle fasce: tarata sulle prime due, torna anche sulla terza. `dev/taratura.ts` rifà il conto.
+ * Il totale è quello dell'ultimo trimestre pubblicato, da aggiornare a ogni trimestrale: basta cambiare CREATOR_PAYOUT_DAY.
+ *
+ * Limiti: i pagamenti ai creator contano anche gli oggetti per avatar e i premi per il tempo di gioco (stima un po' alta),
+ * ma non i Robux tenuti o spesi in pubblicità (stima un po' bassa). Il distacco vero fra due posizioni vicine non si conosce.
  */
-export function fitToRank(estimates: number[]): number[] {
-  const groups: { sum: number; n: number }[] = [];
-  for (const e of estimates) {
-    groups.push({ sum: Math.log(Math.max(e, 0.01)), n: 1 });
-    while (groups.length > 1) {
-      const b = groups.at(-1)!, a = groups.at(-2)!;
-      if (a.sum / a.n >= b.sum / b.n) break;
-      a.sum += b.sum; a.n += b.n; groups.pop();
-    }
-  }
-  const iso = groups.flatMap((g) => Array<number>(g.n).fill(g.sum / g.n)), n = iso.length;
-  if (n < 10) return iso.map(Math.exp);
-  const x = iso.map((_, i) => Math.log(i + 1)), mx = x.reduce((a, b) => a + b) / n, my = iso.reduce((a, b) => a + b) / n;
-  const slope = x.reduce((s, v, i) => s + (v - mx) * (iso[i]! - my), 0) / x.reduce((s, v) => s + (v - mx) ** 2, 0); // mai positiva: iso non cresce
-  return iso.map((v, i) => Math.exp((v + my + slope * (x[i]! - mx)) / 2));
-}
+export const CREATOR_PAYOUT_DAY = 403e6 / 92; // terzo trimestre 2026
+export const RANK_CURVE = { share: 0.271, shift: 1, exp: 1.25 };
+export const earningAtRank = (rank: number) => CREATOR_PAYOUT_DAY * RANK_CURVE.share * (rank + RANK_CURVE.shift) ** -RANK_CURVE.exp;
+/** Per chi è in classifica l'intervallo va da metà al doppio: è quanto si allargano le curve che ridanno le stesse fasce. */
+export const RANK_RANGE = 2;
 /**
  * Un gioco molto giocato che non compare in Top Earning incassa per forza meno dell'ultimo in classifica.
  * La stima si avvicina a quel tetto senza raggiungerlo; molto sotto il tetto resta com'è.

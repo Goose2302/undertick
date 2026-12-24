@@ -1,3 +1,4 @@
+import { earningAtRank } from "@/lib/revenue";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -161,9 +162,10 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     const mid = async (id: number) => (await gameDetail(db, id, "24h"))!.game.rev!;
     await saveCharts(db, [{ id: "top-earning", name: "Top Earning", ids: [4, 3] }]);
     const a = await mid(4), b = await mid(3);
-    expect(a.mid).toBeCloseTo(b.mid, 4); expect(a.factor).toBeGreaterThan(1);
+    expect(a.mid).toBeCloseTo(earningAtRank(1), 4); expect(b.mid).toBeCloseTo(earningAtRank(2), 4); expect(a.factor).toBeGreaterThan(1);
+    expect(a.low).toBeCloseTo(a.mid / 2, 4); expect(a.high).toBeCloseTo(a.mid * 2, 4);
     await saveCharts(db, [{ id: "top-earning", name: "Top Earning", ids: [3] }]);
-    expect((await mid(4)).factor).toBeNull(); expect((await mid(4)).mid).toBeLessThan(a.mid); expect((await mid(3)).factor).toBeNull();
+    expect((await mid(4)).factor).toBeNull(); expect((await mid(4)).mid).toBeLessThan(a.mid); expect((await mid(3)).mid).toBeCloseTo(earningAtRank(1), 4);
   });
   it("importa il catalogo di partenza una volta sola e non tocca i giochi già noti", async () => {
     const at = Math.floor(now / 1000) - 3600, file = path.join(mkdtempSync(path.join(tmpdir(), "ut-")), "c.ndjson.gz");
