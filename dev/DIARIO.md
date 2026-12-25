@@ -2,10 +2,6 @@
 
 ## In attesa del sì
 
-- Games sul telefono: i nomi non sono più tagliati a una lettera quando ordini per revenue, e la colonna che scegli per l'ordine ora si vede sempre.
-- Games, ordine per voto: contano anche quanti voti ha un gioco. Prima erano in cima giochi vuoti con il 100% e pochissimi voti.
-- Ricerca: incollando il link Roblox di un gioco che è già nel catalogo, il gioco si trova subito.
-- Correzioni piccole: Invio sceglie il primo gioco in Compare, niente date ripetute sotto i grafici di pochi giorni, "1 player" al singolare.
 - Sicurezza: un sito esterno non può più far passare le sue richieste per quelle di Undertick aperto sul PC (non dava accesso alle chiavi, solo ad aggiungere giochi).
 
 ## Idee
@@ -34,6 +30,7 @@
 
 ## Pubblicate
 
+- 0.8.1: Games sul telefono con nomi leggibili e la colonna scelta per l'ordine sempre visibile; ordine per voto che conta anche quanti sono i voti; ricerca da link Roblox; Invio in Compare, date dei grafici brevi e "1 player" corretti.
 - 0.8.0: grafico Live, 5m, 15m, 30m e 1h nella scheda di ogni gioco; stime revenue dalla posizione vera in Top Earning; picco massimo di ogni gioco con data e fonte (scheda, Games, Compare, CSV); pass confrontati con quelli dei giochi simili e tipi che mancano; 3.396 giochi in più (51.732 in tutto).
 - 0.7.0: pagina Pass prices con i prezzi dei game pass per genere e per tipo; 3.836 giochi in più (48.336 in tutto); testi tagliati corretti sul telefono; "Over 1,000 online" apre tutti i giochi sopra 1.000 giocatori; lista per variazione più chiara quando manca lo storico.
 - 0.6.0: temi di tendenza nella pagina Trending, con voto e percentuale di successo.
