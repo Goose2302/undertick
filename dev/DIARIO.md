@@ -6,6 +6,7 @@
 - Games, ordine per voto: contano anche quanti voti ha un gioco. Prima erano in cima giochi vuoti con il 100% e pochissimi voti.
 - Ricerca: incollando il link Roblox di un gioco che è già nel catalogo, il gioco si trova subito.
 - Correzioni piccole: Invio sceglie il primo gioco in Compare, niente date ripetute sotto i grafici di pochi giorni, "1 player" al singolare.
+- Sicurezza: un sito esterno non può più far passare le sue richieste per quelle di Undertick aperto sul PC (non dava accesso alle chiavi, solo ad aggiungere giochi).
 
 ## Idee
 
