@@ -70,7 +70,26 @@ export class RobloxSource implements CatalogSource {
       if (!data.nextSortsPageToken) break;
       token = data.nextSortsPageToken;
     }
+    // L'elenco generale dà solo i primi 100. Top Earning continua fino a circa 500, e quelle posizioni servono alle stime.
+    const earning = out.find((l) => l.id === "top-earning");
+    if (earning) {
+      const all = await this.wholeChart("top-earning").catch(() => []); // se manca, restano i primi 100
+      if (all.length > earning.games.length) earning.games = all;
+    }
     return out;
+  }
+
+  private async wholeChart(id: string): Promise<FoundGame[]> {
+    const out = new Map<number, FoundGame>();
+    let token = "";
+    for (let page = 0; page < 10; page++) {
+      const { data } = await this.http.json<{ games?: ApiFound[]; nextPageToken?: string }>(
+        `https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=${this.session}&sortId=${id}&device=all&country=all&pageToken=${encodeURIComponent(token)}`, LANE.explore);
+      for (const g of (data.games ?? []).flatMap(found)) if (!out.has(g.id)) out.set(g.id, g);
+      if (!data.nextPageToken || !data.games?.length) break;
+      token = data.nextPageToken;
+    }
+    return [...out.values()];
   }
 
   async gamesByCreator(type: "User" | "Group", id: number): Promise<FoundGame[]> {

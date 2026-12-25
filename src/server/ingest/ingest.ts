@@ -1,7 +1,7 @@
 import type { Db, Queryable } from "../db.ts";
 import type { FoundGame, GameSnapshot, Pass } from "../sources/types.ts";
 import type { LiveMessage } from "../../lib/types.ts";
-import { estimateDailyRevenue, fitToRank, medianPrice, underCap, visitsFromPlayers, type Basis } from "../../lib/revenue.ts";
+import { earningAtRank, estimateDailyRevenue, medianPrice, RANK_RANGE, underCap, visitsFromPlayers, type Basis } from "../../lib/revenue.ts";
 import { BREAKOUT, isBreakout, nextPollDelay, withJitter } from "./planner.ts";
 
 /** Registra id nuovi. Restano "in attesa" finché il primo campione non arriva. */
@@ -212,17 +212,15 @@ export async function refreshStats(q: Queryable, ids: number[], at = new Date())
   await refreshRevenue(q, ids);
 }
 
-/** Riallinea le stime all'ordine vero di Top Earning. Va chiamata quando arriva una classifica nuova. */
+/** Assegna ai giochi in Top Earning la cifra della loro posizione. Va chiamata quando arriva una classifica nuova. */
 export async function applyEarningOrder(q: Queryable): Promise<void> {
-  const rows = await q.query<{ universe_id: number; mid: number }>(
-    `SELECT universe_id, s.rev_mid / COALESCE(s.rev_factor, 1) AS mid FROM chart_ranks c JOIN universe_stats s USING (universe_id)
-     WHERE c.sort_id='top-earning' AND s.rev_mid > 0 ORDER BY c.rank`);
-  const fitted = fitToRank(rows.map((r) => Number(r.mid)));
-  // Il tetto vale solo con una classifica completa: una risposta parziale abbasserebbe giochi che non c'entrano.
-  const cap = rows.length >= 50 ? fitted.at(-1)! : null;
+  const rows = (await q.query<{ universe_id: number; rank: number }>("SELECT universe_id, rank FROM chart_ranks WHERE sort_id='top-earning' ORDER BY rank"))
+    .map((r) => ({ id: Number(r.universe_id), f: earningAtRank(Number(r.rank)) }));
+  // Il tetto vale solo con una classifica lunga: una risposta parziale abbasserebbe giochi che non c'entrano.
+  const cap = rows.length >= 50 ? rows.at(-1)!.f : null;
   await q.query("UPDATE universe_stats SET earn_mid=NULL WHERE earn_mid IS NOT NULL");
   await q.query("UPDATE universe_stats s SET earn_mid=r.f FROM jsonb_to_recordset($1::jsonb) AS r(id bigint, f float8) WHERE s.universe_id=r.id",
-    [JSON.stringify(rows.map((r, i) => ({ id: Number(r.universe_id), f: fitted[i]! })))]);
+    [JSON.stringify(rows)]);
   await q.query(`INSERT INTO worker_state (key, value) VALUES ('earning_cap', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, at=now()`, [JSON.stringify({ cap })]);
   const touched = await q.query<{ universe_id: number }>(
     "SELECT universe_id FROM universe_stats WHERE rev_factor IS NOT NULL OR earn_mid IS NOT NULL OR rev_mid >= $1::float8", [cap === null ? null : cap * 0.3]);
@@ -240,9 +238,10 @@ export async function refreshRevenue(q: Queryable, ids: number[]): Promise<void>
     const ccu = r.avg24 ?? r.playing;
     const visitsDay = measured ? Number(r.visits_day) : ccu === null ? null : visitsFromPlayers(Number(ccu));
     const e = estimateDailyRevenue({ visitsDay, passMedian: r.median, genre: r.genre, sub: r.genre_l2 });
-    // In classifica vale la cifra fissata sull'ordine vero: non salta quando cambia solo la misura delle visite.
-    const k = !e || e.mid <= 0 ? 1 : r.earn_mid !== null ? Number(r.earn_mid) / e.mid : cap === null ? 1 : underCap(e.mid, cap) / e.mid;
-    return { id: Number(r.universe_id), v: visitsDay, lo: e && e.low * k, mid: e && e.mid * k, hi: e && e.high * k, c: e ? (measured ? r.visits_basis : 0) : null, k: Math.abs(k - 1) < 1e-9 ? null : k };
+    // In classifica vale la cifra della posizione: non salta quando cambia solo la misura delle visite.
+    const ranked = !!e && e.mid > 0 && r.earn_mid !== null;
+    const k = !e || e.mid <= 0 ? 1 : ranked ? Number(r.earn_mid) / e.mid : cap === null ? 1 : underCap(e.mid, cap) / e.mid;
+    return { id: Number(r.universe_id), v: visitsDay, lo: e && (ranked ? (e.mid * k) / RANK_RANGE : e.low * k), mid: e && e.mid * k, hi: e && (ranked ? e.mid * k * RANK_RANGE : e.high * k), c: e ? (measured ? r.visits_basis : 0) : null, k: Math.abs(k - 1) < 1e-9 ? null : k };
   });
   await q.query(
     `UPDATE universe_stats s SET visits_day=r.v, visits_basis=r.c, rev_low=r.lo, rev_mid=r.mid, rev_high=r.hi, rev_conf=r.c, rev_factor=r.k

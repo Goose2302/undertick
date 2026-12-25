@@ -60,7 +60,9 @@ range         = the same formula with 0.12% and with 1%
 
 The median price is kept between 49 and 499 Robux, or 199 if the game sells no passes. Progression games (tycoon, simulator, idle, RPG) get +30%, light formats (obby, quiz, story, escape) −30%. Up to here it is the method [RoTrack publishes](https://rotrack.io/methodology).
 
-Undertick adds one step. The Roblox Top Earning chart is ordered by Robux spent in the last 7 days: estimates of charted games are moved until they respect that order (`fitToRank`), and games off the chart stay below the last one on it (`underCap`).
+**Games on the Roblox Top Earning chart (almost 500) do not use that formula.** Roblox publishes their real order by Robux spent in the last 7 days, and how much its creators receive: about $1.7 billion from July 2025 to June 2026, with an average of $65.7 million for the top 10, $10.8 million for the top 100 and $1.4 million for the top 1,000 ([RDC 2026 figures](https://www.techspot.com/news/113855-roblox-top-creators-making-65-million-year-while.html)). `earningAtRank` is the curve that gives those averages back when the games of each creator are added up, scaled to the latest quarter. The range goes from half to double. Games off the chart stay below the last one on it (`underCap`). `dev/taratura.ts` repeats the check.
+
+Not included: the ads shown before joining free games, which started on December 15, 2026. Roblox gives developers 70% but has not published what they pay.
 
 **Purchases per hour** run the same calculation backwards (`purchaseRate`): the day's revenue divided by the spend per purchase, spread over the players online. Roblox returns 0 sales for every pass of other people's games, so there is no real count to show and no split by item.
 

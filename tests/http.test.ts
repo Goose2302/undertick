@@ -49,6 +49,12 @@ describe("RobloxSource, classifiche e prezzi", () => {
     const r = await new RobloxSource(new RobloxHttp({ ...clock(), fetch: f as typeof fetch })).charts();
     expect(r).toEqual([{ id: "a", name: "A", games: [{ id: 1, placeId: 2, name: "Uno" }] }, { id: "top-earning", name: "Top Earning", games: [{ id: 3, placeId: null, name: "" }] }]);
   });
+  it("legge Top Earning fino in fondo, e tiene i primi 100 se le altre pagine mancano", async () => {
+    const run = async (broken: boolean) => (await new RobloxSource(new RobloxHttp({ ...clock(), fetch: (async (u: string | URL | Request) => !String(u).includes("get-sort-content") ? json({ sorts: [{ sortId: "top-earning", sortDisplayName: "Top Earning", games: [{ universeId: 1 }] }] })
+      : String(u).endsWith("pageToken=") ? json({ games: [{ universeId: 1 }, { universeId: 2 }], nextPageToken: "p2" })
+      : broken ? json({}, 400) : json({ games: [{ universeId: 2 }, { universeId: 3 }] })) as typeof fetch })).charts())[0]!.games.map((g) => g.id);
+    expect(await run(false)).toEqual([1, 2, 3]); expect(await run(true)).toEqual([1]);
+  });
   it("unisce game pass e prodotti in vendita, seguendo le pagine", async () => {
     const f = async (u: string | URL | Request) => String(u).includes("/game-passes") ? json({ gamePasses: [{ id: 1, name: "VIP", isForSale: true, price: 99, created: "2026-01-01" }], nextPageToken: null })
       : String(u).endsWith("cursor=") ? json({ developerProducts: [{ ProductId: 9, DeveloperProductId: 5, Name: "Gemme", IsForSale: true, PriceInRobux: 20 }, { ProductId: 8, IsForSale: false, PriceInRobux: 5 }], nextPageCursor: "c2" })

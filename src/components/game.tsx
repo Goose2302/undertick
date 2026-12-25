@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtAge, fmtAgo, fmtCompact, fmtDate, fmtInt, fmtRate, fmtUsd } from "@/lib/format";
 import { useLive } from "@/lib/live-store";
-import { basket, BASIS_LABEL, CONVERSION, DEFAULT_BASKET, DEV_SHARE, DEVEX_RATE, formatFactor } from "@/lib/revenue";
+import { basket, BASIS_LABEL, CONVERSION, CREATOR_PAYOUT_DAY, DEFAULT_BASKET, DEV_SHARE, DEVEX_RATE, earningAtRank, formatFactor } from "@/lib/revenue";
 import { sound } from "@/lib/sound";
 import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type GameDetail, type Series, type Timeframe } from "@/lib/types";
 import { Backdrop, StarButton, Tilt } from "./fx";
@@ -138,6 +138,7 @@ export function GamePicker({ exclude, onPick, up = true }: { up?: boolean; exclu
 
 function RevenuePanel({ g, place, hasStore, earning }: { g: ExplorerRow; place: GameDetail["place"]; hasStore: boolean; earning: number | null }) {
   const [month, setMonth] = useState(false), k = month ? 30 : 1, r = g.rev;
+  const ranked = earning !== null && r !== null && r.factor !== null;
   const factor = formatFactor(g.genre, g.sub), pc = (v: number) => `${(v * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
   const row = (label: string, value: string, note: string) => <tr key={label}><td className="!pl-0">{label}</td><td className="num whitespace-nowrap text-right font-medium">{value}</td><td className="hidden !pr-0 text-soft sm:table-cell">{note}</td></tr>;
   return (
@@ -148,15 +149,22 @@ function RevenuePanel({ g, place, hasStore, earning }: { g: ExplorerRow; place: 
         <p className="num mt-3 text-[34px] font-semibold leading-none tracking-tight">{fmtUsd(r.mid * k)}</p>
         <p className="num mt-2 text-soft">between {fmtUsd(r.low * k)} and {fmtUsd(r.high * k)}. Ranked #{fmtInt(place.revenue)} of {fmtInt(place.games)} games by estimated revenue.</p>
         <table className="data mt-4"><caption className="pb-2 text-left font-medium">How we get there</caption><tbody>
-          {row("Visits per day", fmtInt(g.visitsDay), r.basis ? `real data, ${BASIS_LABEL[r.basis]}` : BASIS_LABEL[0])}
-          {row("Visits that buy", pc(CONVERSION.mid), `assumption, from ${pc(CONVERSION.low)} to ${pc(CONVERSION.high)}`)}
-          {row("Spend per purchase", `${fmtInt(basket(g.passMedian))} Robux`, g.passMedian !== null ? `median game pass price, ${fmtInt(g.passMedian)} Robux` : hasStore ? `no game passes on sale, using ${DEFAULT_BASKET}` : `prices not read yet, using ${DEFAULT_BASKET}`)}
-          {row("Game type", factor > 1 ? "+30%" : factor < 1 ? "−30%" : "no adjustment", factor > 1 ? "progression games, people buy more" : factor < 1 ? "light format, people buy less" : g.sub ?? g.genre ?? "")}
-          {row("Creator share", pc(DEV_SHARE), "after the Roblox fee")}
-          {row("DevEx rate", `$${DEVEX_RATE}`, "per Robux")}
-          {r.factor !== null && (earning !== null || r.factor < 0.98) && row("Real earning order", `×${r.factor.toLocaleString("en-US", { maximumFractionDigits: 2 })}`, earning !== null ? `#${earning} on the Roblox Top Earning chart` : "not on Top Earning, so it earns less than the last game there")}
+          {ranked ? <>
+            {row("Top Earning position", `#${earning}`, "real data, Robux spent in the last 7 days")}
+            {row("All creators together", `${fmtUsd(CREATOR_PAYOUT_DAY)} a day`, "real data, paid by Roblox in Q3 2026")}
+            {row("Share for this position", pc(earningAtRank(earning) / CREATOR_PAYOUT_DAY), "estimate, fitted to what Roblox says its top creators earn")}
+            {row("Visits per day", fmtInt(g.visitsDay), r.basis ? `real data, ${BASIS_LABEL[r.basis]}, not used here` : `${BASIS_LABEL[0]}, not used here`)}
+          </> : <>
+            {row("Visits per day", fmtInt(g.visitsDay), r.basis ? `real data, ${BASIS_LABEL[r.basis]}` : BASIS_LABEL[0])}
+            {row("Visits that buy", pc(CONVERSION.mid), `assumption, from ${pc(CONVERSION.low)} to ${pc(CONVERSION.high)}`)}
+            {row("Spend per purchase", `${fmtInt(basket(g.passMedian))} Robux`, g.passMedian !== null ? `median game pass price, ${fmtInt(g.passMedian)} Robux` : hasStore ? `no game passes on sale, using ${DEFAULT_BASKET}` : `prices not read yet, using ${DEFAULT_BASKET}`)}
+            {row("Game type", factor > 1 ? "+30%" : factor < 1 ? "−30%" : "no adjustment", factor > 1 ? "progression games, people buy more" : factor < 1 ? "light format, people buy less" : g.sub ?? g.genre ?? "")}
+            {row("Creator share", pc(DEV_SHARE), "after the Roblox fee")}
+            {row("DevEx rate", `$${DEVEX_RATE}`, "per Robux")}
+            {r.factor !== null && r.factor < 0.98 && row("Real earning order", `×${r.factor.toLocaleString("en-US", { maximumFractionDigits: 2 })}`, "not on Top Earning, so it earns less than the last game there")}
+          </>}
         </tbody></table>
-        <p className="mt-3 text-[13px] text-soft">The base calculation is the one <a className="underline" href="https://rotrack.io/methodology" target="_blank" rel="noreferrer">RoTrack describes</a>, the earning order adjustment is ours. Only the creator sees the real income: if this game is yours, connect it in <Link className="underline" href="/my-games">My Games</Link>.</p>
+        <p className="mt-3 text-[13px] text-soft">{ranked ? "Roblox publishes the order of the top games and the average income of its top creators, not the income of each game." : <>The calculation is the one <a className="underline" href="https://rotrack.io/methodology" target="_blank" rel="noreferrer">RoTrack describes</a>.</>} Ads shown before joining are not included, Roblox has not published what they pay. Only the creator sees the real income: if this game is yours, connect it in <Link className="underline" href="/my-games">My Games</Link>.</p>
       </>}
     </section>
   );
