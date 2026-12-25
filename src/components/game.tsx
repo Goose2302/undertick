@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
-import { fmtAge, fmtAgo, fmtCompact, fmtDate, fmtInt, fmtRate, fmtUsd } from "@/lib/format";
+import { fmtAge, fmtAgo, fmtCompact, fmtDate, fmtInt, fmtPeriod, fmtRate, fmtUsd } from "@/lib/format";
 import { useLive } from "@/lib/live-store";
 import { basket, BASIS_LABEL, CONVERSION, CREATOR_PAYOUT_DAY, DEFAULT_BASKET, DEV_SHARE, DEVEX_RATE, earningAtRank, formatFactor } from "@/lib/revenue";
 import { sound } from "@/lib/sound";
@@ -74,7 +74,9 @@ function Facts({ g, place }: { g: ExplorerRow; place: GameDetail["place"] }) {
   const cells: [string, React.ReactNode, React.ReactNode][] = [
     ["Players now", <Playing key="p" g={g} />, `#${fmtInt(place.playing)} of ${fmtInt(place.games)}`],
     ["24h change", <Delta key="d" v={g.delta} from={g.deltaFrom} />, g.deltaFrom ? `compared with ${fmtAgo(g.deltaFrom)}` : g.delta === null ? "no reading from yesterday" : "same time yesterday"],
-    ["Recorded peak", fmtInt(g.peak), g.firstSampleAt ? `since ${fmtDate(g.firstSampleAt)}` : ""],
+    ["Highest peak", g.record?.atLeast ? <span key="k" title="The source gives a minimum, not the exact number">{fmtInt(g.peak)}+</span> : fmtInt(g.peak), g.record
+      ? <>{fmtPeriod(g.record.since, g.record.until)}, <a className="underline hover:text-ink" href={g.record.url} target="_blank" rel="noreferrer">{g.record.source}</a>{g.peakSeen !== null && <span className="block">Undertick has seen {fmtInt(g.peakSeen)}</span>}</>
+      : !g.peak || !g.peakSeenAt ? "" : <>{fmtDate(g.peakSeenAt)}{g.firstSampleAt && <span className="block" title="Roblox does not publish past players and no source we use has an older record for this game">read since {fmtDate(g.firstSampleAt)}</span>}</>],
     ["Visits per day", fmtCompact(g.visitsDay), `${fmtCompact(g.visits)} in total`],
     ["Rating", g.like === null ? "–" : `${Math.round(g.like)}%`, `${fmtCompact(g.favorites)} favorites`],
     ["Updated", `${fmtAge(g.updatedAt)} ago`, g.createdAt ? `released ${fmtDate(g.createdAt)}` : ""],

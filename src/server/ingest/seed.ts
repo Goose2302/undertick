@@ -77,14 +77,14 @@ async function importBatch(db: Db, all: SeedGame[], meta: Meta) {
          FROM ${rec} GROUP BY 1, 2 ON CONFLICT DO NOTHING`, [sjson]);
 
     const stats = games.map((g) => {
-      const first = g.s[0], last = g.s.at(-1), active = g.s.findLast((s) => s[1] > 0);
+      const first = g.s[0], last = g.s.at(-1), active = g.s.findLast((s) => s[1] > 0), top = g.s.reduce<SeedGame["s"][number] | undefined>((a, s) => (a && a[1] >= s[1] ? a : s), undefined);
       return { id: g.id, p: last?.[1], v: last?.[2], at: last?.[0], f: first?.[0], fp: first?.[1], act: active?.[0], n: g.s.length, z: last?.[1] === 0 ? 1 : 0,
-        peak: g.s.length ? Math.max(...g.s.map((s) => s[1])) : null, next: last ? last[0] + nextPollDelay(last[1], 1) / 1000 : 0 };
+        peak: top?.[1], pat: top?.[1] ? top[0] : null, next: last ? last[0] + nextPollDelay(last[1], 1) / 1000 : 0 };
     });
     await q.query(
-      `INSERT INTO universe_stats (universe_id, playing, visits, last_sync_at, first_sample_at, first_playing, last_active_at, sample_count, zero_streak, peak_all, next_poll_at)
-       SELECT id, p, v, to_timestamp(at), to_timestamp(f), fp, to_timestamp(act), n, z, peak, to_timestamp(next)
-       FROM jsonb_to_recordset($1::jsonb) AS r(id bigint, p int, v bigint, at float8, f float8, fp int, act float8, n int, z int, peak int, next float8) ON CONFLICT DO NOTHING`, [JSON.stringify(stats)]);
+      `INSERT INTO universe_stats (universe_id, playing, visits, last_sync_at, first_sample_at, first_playing, last_active_at, sample_count, zero_streak, peak_all, peak_at, next_poll_at)
+       SELECT id, p, v, to_timestamp(at), to_timestamp(f), fp, to_timestamp(act), n, z, peak, to_timestamp(pat), to_timestamp(next)
+       FROM jsonb_to_recordset($1::jsonb) AS r(id bigint, p int, v bigint, at float8, f float8, fp int, act float8, n int, z int, peak int, pat float8, next float8) ON CONFLICT DO NOTHING`, [JSON.stringify(stats)]);
     const stores = games.filter((g) => g.ps).map((g) => ({ id: g.id, passes: g.ps, median: medianPrice(g.ps!.map((p) => p[1])), at: g.pt }));
     await q.query(`INSERT INTO stores SELECT id, passes, median, to_timestamp(at) FROM jsonb_to_recordset($1::jsonb) AS r(id bigint, passes jsonb, median int, at float8) ON CONFLICT DO NOTHING`, [JSON.stringify(stores)]);
     await q.query(`INSERT INTO discovery_queue (kind, key) SELECT DISTINCT ct, ci FROM jsonb_to_recordset($1::jsonb) AS r(ct text, ci bigint) ON CONFLICT DO NOTHING`,

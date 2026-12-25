@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { fmtCompact, fmtPct, fmtUsd } from "@/lib/format";
+import { readFileSync } from "node:fs";
+import { fmtCompact, fmtPct, fmtPeriod, fmtUsd } from "@/lib/format";
+import { peaksFile, peaksSchema } from "@/server/ingest/peaks";
 import { treemap } from "@/lib/treemap";
 describe("formati", () => {
   it("formatta le soglie senza salti", () => {
@@ -8,6 +10,17 @@ describe("formati", () => {
   });
   it("non finge precisione sotto il dollaro", () => {
     expect([0, 0.4, 1.2, 12_400, null].map(fmtUsd)).toEqual(["$0", "<$1", "$1", "$12.4k", "–"]);
+  });
+});
+describe("picchi storici", () => {
+  it("dice il giorno, l'anno o il periodo", () => {
+    expect(fmtPeriod("2024-12-31", "2024-12-31")).toBe("Dec 31, 2024"); expect(fmtPeriod("2026-01-01", "2026-12-31")).toBe("during 2026");
+    expect(fmtPeriod("2026-08-11", "2026-12-23")).toBe("between Aug 11, 2026 and Dec 23, 2026");
+  });
+  it("ha per ogni gioco un solo picco, con una fonte e date possibili", () => {
+    const { sources, peaks } = peaksSchema.parse(JSON.parse(readFileSync(peaksFile(), "utf8")));
+    expect(new Set(peaks.map((k) => k.id)).size).toBe(peaks.length);
+    for (const k of peaks) { expect(sources[k.s], k.n).toBeDefined(); expect(k.from >= "2006-01-01" && k.from <= (k.to ?? k.from), k.n).toBe(true); }
   });
 });
 describe("mappa", () => {

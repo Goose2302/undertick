@@ -15,7 +15,7 @@ Il repository è pubblico: niente chiavi, email o dati personali nel codice, nei
 2. Ogni revenue o acquisto di giochi altrui è una stima e si chiama stima (`Est.`), con l'intervallo dove c'è posto.
 3. Aspetto professionale e sobrio: niente candele, niente stile crypto, effetti al servizio dei dati, suoni morbidi. Rispettare `prefers-reduced-motion`.
 4. Mai chiedere o accettare il cookie `.ROBLOSECURITY`. Le chiavi Open Cloud restano cifrate e con il solo permesso di lettura.
-5. Verso Roblox si passa solo da `src/server/sources`, dentro i limiti dichiarati. Niente protezioni aggirate, niente dati copiati da altri siti di analytics.
+5. Verso Roblox si passa solo da `src/server/sources`, dentro i limiti dichiarati. Niente protezioni aggirate, niente dati copiati da altri siti di analytics. Unica eccezione, chiesta da Andrea il 24 dicembre 2026: i picchi storici in `data/peaks.json`, cifre singole con la fonte, da siti che lo permettono (`data/README.md`).
 6. Lo storico dell'utente non si perde: le migrazioni aggiungono, non cancellano. Una migrazione nuova va registrata in `migrate()` dentro `src/server/db.ts`.
 7. Niente dipendenze nuove se bastano quelle che ci sono. Niente test saltati o tolti per far passare le prove.
 

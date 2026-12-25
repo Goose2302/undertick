@@ -5,6 +5,7 @@
 - 3.396 giochi in più nel catalogo (51.732 in tutto).
 - Nella scheda di ogni gioco: i suoi pass confrontati con quelli dei giochi simili (sotto, dentro o sopra il prezzo solito) e i tipi di pass che i simili vendono e lui no.
 - Stime revenue più accurate: i quasi 500 giochi in Top Earning prendono la cifra dalla posizione vera in classifica e dai guadagni dei creator pubblicati da Roblox. I primi salgono di circa il doppio, i giochi con tanti giocatori ma fuori classifica scendono.
+- Picco massimo di ogni gioco: 132 record storici con data e fonte, per tutti gli altri il massimo letto da Undertick con il giorno. Colonna Peak in Games, in Compare e nel CSV.
 
 ## Idee
 

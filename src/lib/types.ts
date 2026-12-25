@@ -8,13 +8,18 @@ export const TIERS = ["zero", "low", "mid", "high"] as const;
 export type Tier = (typeof TIERS)[number];
 
 export type Activity = "live" | "zero" | "dormant" | "dead" | "unknown";
-export type SortKey = "playing" | "delta" | "visits" | "vday" | "revenue" | "rating" | "age" | "updated" | "name";
+export type SortKey = "playing" | "delta" | "visits" | "vday" | "revenue" | "rating" | "age" | "updated" | "name" | "peak";
+
+/** Un picco pubblicato da altri. Con since e until diversi si conosce solo il periodo, con atLeast solo la cifra minima. */
+export interface PeakRecord { players: number; atLeast: boolean; since: string; until: string; source: string; url: string }
 
 export interface ExplorerRow {
   id: number; placeId: number | null; name: string; creator: string | null; icon: string | null;
   genre: string | null; sub: string | null; maxPlayers: number | null; price: number | null; favorites: number | null;
   createdAt: string | null; updatedAt: string | null; firstSampleAt: string | null; lastSyncAt: string | null;
-  playing: number | null; visits: number | null; visitsDay: number | null; like: number | null; avg24: number | null; peak: number | null;
+  playing: number | null; visits: number | null; visitsDay: number | null; like: number | null; avg24: number | null;
+  /** Il picco più alto che si conosce, e quello letto da Undertick. `record` c'è solo quando il più alto viene da un'altra fonte. */
+  peak: number | null; peakSeen: number | null; peakSeenAt: string | null; record: PeakRecord | null;
   /** deltaFrom è valorizzato quando il confronto parte da meno di un giorno fa. */
   delta: number | null; deltaFrom: string | null; activity: Activity;
   rev: { low: number; mid: number; high: number; basis: Basis; factor: number | null } | null; // USD al giorno

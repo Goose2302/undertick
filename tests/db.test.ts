@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/server/db";
 import { claimDue, enqueueFound, enqueueUniverses, ingestBatch, saveStores } from "@/server/ingest/ingest";
 import { nextItems, saveItems } from "@/server/ingest/items";
+import { importPeaks } from "@/server/ingest/peaks";
 import { importSeed, saveCharts } from "@/server/ingest/seed";
 import { activity, chart, creatorParams, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, overview, peerBenchmark, series, trending, trendingParams } from "@/server/queries";
 import type { GameSnapshot } from "@/server/sources/types";
@@ -166,6 +167,25 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(a.low).toBeCloseTo(a.mid / 2, 4); expect(a.high).toBeCloseTo(a.mid * 2, 4);
     await saveCharts(db, [{ id: "top-earning", name: "Top Earning", ids: [3] }]);
     expect((await mid(4)).factor).toBeNull(); expect((await mid(4)).mid).toBeLessThan(a.mid); expect((await mid(3)).mid).toBeCloseTo(earningAtRank(1), 4);
+  });
+  it("tiene il picco più alto con la sua ora e lo distingue da quello pubblicato da altri", async () => {
+    const get = async (id: number) => (await gameDetail(db, id, "24h"))!.game;
+    const t = new Date(now + 60_000), later = new Date(now + 120_000);
+    await ingestBatch(db, [3], [snap(3, 16_000)], t); await ingestBatch(db, [3], [snap(3, 9000)], later);
+    expect(await get(3)).toMatchObject({ peak: 16_000, peakSeen: 16_000, peakSeenAt: t.toISOString(), record: null });
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "ut-")), "p.json");
+    const write = (peaks: object[]) => writeFileSync(file, JSON.stringify({ v: 1, sources: { a: ["Fonte", "https://example.com/"] }, peaks }));
+    write([{ id: 3, n: "x", p: 90_000, from: "2024-12-31", s: "a" }, { id: 1, n: "y", p: 50, from: "2024-01-01", to: "2024-12-31", min: true, s: "a", u: "https://example.com/y" }, { id: 77, n: "z", p: 5, from: "2024-01-01", s: "a" }]);
+    expect(await importPeaks(db, file)).toBe(3); expect(await importPeaks(db, file)).toBe(3);
+    expect(await get(3)).toMatchObject({ peak: 90_000, peakSeen: 16_000, record: { players: 90_000, atLeast: false, since: "2024-12-31", until: "2024-12-31", source: "Fonte", url: "https://example.com/" } });
+    expect((await get(1)).record).toBeNull(); expect((await get(1)).peak).toBeGreaterThanOrEqual(2000); // superato da noi
+    expect((await get(77)).playing).toBeNull(); // entra in catalogo e aspetta la prima lettura
+    expect((await explorer(db, P({ sort: "peak" }))).rows[0]!.id).toBe(3);
+    expect(await exportCsv(db, P({ sort: "peak" }))).toContain('90000,"2024-12-31","2024-12-31","Fonte"');
+    await ingestBatch(db, [3], [snap(3, 95_000)], new Date(now + 180_000));
+    expect(await get(3)).toMatchObject({ peak: 95_000, record: null });
+    write([{ id: 3, n: "x", p: 1, from: "2024-12-31", s: "b" }]); await expect(importPeaks(db, file)).rejects.toThrow("fonte sconosciuta");
+    write([]); await importPeaks(db, file); await db.query("DELETE FROM universes WHERE universe_id=77");
   });
   it("importa il catalogo di partenza una volta sola e non tocca i giochi già noti", async () => {
     const at = Math.floor(now / 1000) - 3600, file = path.join(mkdtempSync(path.join(tmpdir(), "ut-")), "c.ndjson.gz");
