@@ -80,6 +80,34 @@ export function underCap(mid: number, cap: number): number {
   return over <= 0 ? mid : from + (room * over) / (over + room);
 }
 
+/**
+ * Quanto ha guadagnato un gioco dall'uscita.
+ *
+ * Il totale delle visite è vero e parte dal giorno dell'uscita. Quello che non si sa è quanto rendeva ogni visita in passato:
+ *
+ *   ultimi 12 mesi = stima di oggi al giorno × 365 (o i giorni dall'uscita), mai più delle visite che il gioco ha davvero
+ *   prima          = visite rimaste × resa a metà strada (media geometrica) fra quella di oggi e quella tipica del formato
+ *
+ * Si può usare la resa di oggi anche per gli anni passati perché quella media di Roblox è quasi ferma: diviso le ore giocate,
+ * ai creator sono andati 1,30 centesimi l'ora nel 2021, 1,23 nel 2023, 1,26 nel 2024, 1,21 nel 2025 e 1,19 nel terzo trimestre 2026.
+ * La metà strada serve ai giochi in classifica: chi è primo oggi non lo è sempre stato, e chi è sceso prima rendeva di più.
+ * Controllo: la somma di tutto il catalogo sta sotto quanto Roblox ha pagato ai creator dal 2018 (`dev/taratura.ts`).
+ */
+export interface EarnedInput extends Omit<RevenueInput, "visitsDay"> { visits: number | null; visitsDay: number | null; ageDays: number | null; day: number | null; ranked: boolean }
+export interface Earned extends RevenueEstimate { recent: { days: number; visits: number; usd: number }; before: { visits: number; usd: number } }
+export const RECENT_DAYS = 365;
+export function earnedSinceRelease(i: EarnedInput): Earned | null {
+  if (i.visits === null || i.day === null) return null;
+  const usual = estimateDailyRevenue({ ...i, visitsDay: 1 })!.mid, pace = i.visitsDay ?? 0;
+  const now = pace > 0 && i.day > 0 ? i.day / pace : usual;
+  const days = Math.min(RECENT_DAYS, Math.max(0, i.ageDays ?? RECENT_DAYS)), visits = Math.min(i.visits, pace * days);
+  const recent = { days, visits, usd: visits * now }, rest = i.visits - visits, before = { visits: rest, usd: rest * Math.sqrt(now * usual) };
+  const [lo, hi] = i.ranked ? [1 / RANK_RANGE, RANK_RANGE] : [CONVERSION.low / CONVERSION.mid, CONVERSION.high / CONVERSION.mid];
+  const gap = Math.exp(Math.abs(Math.log(now / usual)) / 2); // quanto la metà strada dista dalle due rese
+  return { low: recent.usd * lo + before.usd * Math.min(lo, 1 / gap), mid: recent.usd + before.usd, high: recent.usd * hi + before.usd * Math.max(hi, gap), recent, before };
+}
+export const ageInDays = (createdAt: string | Date | null, now = Date.now()) => (createdAt ? (now - new Date(createdAt).getTime()) / 86_400_000 : null);
+
 export function medianPrice(prices: number[]): number | null {
   const p = prices.filter((x) => x > 0).map((x) => Math.min(x, 1_000_000_000)).sort((a, b) => a - b);
   if (!p.length) return null;

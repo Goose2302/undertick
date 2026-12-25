@@ -2,6 +2,8 @@
 
 ## In attesa del sì
 
+- All earned: quanto ha guadagnato ogni gioco dall'uscita, stimato dalle visite vere, nella scheda, in Games (anche come ordine), in Compare e nel CSV.
+
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
