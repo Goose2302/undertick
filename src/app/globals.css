@@ -68,6 +68,7 @@ dialog.palette { animation: palette 200ms cubic-bezier(.2,.8,.3,1); } dialog.pal
 .data td, .data th { padding: 9px 12px; }
 .data tbody tr { border-top: 1px solid var(--color-line); transition: background-color 120ms; }
 .data tbody tr:hover { background: color-mix(in srgb, var(--color-raise) 55%, transparent); }
+select.ctl { text-overflow: ellipsis; }
 @media (pointer: coarse) { .ctl { min-height: 44px; } .seg button { min-height: 38px; } }
 @media (max-width: 640px) { input.ctl, select.ctl { font-size: 16px; } .data td, .data th { padding: 9px 8px; } }
 @media (prefers-reduced-motion: reduce) {

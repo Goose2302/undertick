@@ -85,7 +85,7 @@ function Dashboard({ data }: { data: Mine }) {
           <ul className="flex gap-2 overflow-x-auto lg:block lg:space-y-1.5">
             {data.games.map((g) => (
               <li key={g.id} className="shrink-0"><button type="button" aria-pressed={g.id === game.id} onClick={() => setPicked(g.id)} className="ctl flex w-64 items-center gap-3 !p-2.5 text-left lg:w-full">
-                <GameIcon g={g} /><span className="min-w-0 flex-1"><b className="block truncate font-medium">{g.name}</b><span className="num text-[14px]">{fmtInt(g.playing)} players</span></span>
+                <GameIcon g={g} /><span className="min-w-0 flex-1"><b className="block truncate font-medium">{g.name}</b><span className="num text-[14px]">{fmtInt(g.playing)} {g.playing === 1 ? "player" : "players"}</span></span>
               </button></li>
             ))}
           </ul>

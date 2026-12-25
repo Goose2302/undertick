@@ -54,6 +54,7 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     for (const dir of ["asc", "desc"]) expect(await ids({ sort: "delta", tf: "12m", dir })).toEqual([3, 1, 4, 2]); // senza storico di un anno valgono i giocatori
     expect(await ids({ tier: "dormant" })).toEqual([]);
     expect(await ids({ q: "gioco 3" })).toEqual([3]); expect(await ids({ q: "%" })).toEqual([]);
+    expect(await ids({ q: "https://www.roblox.com/it/games/30/Gioco" })).toEqual([3]); expect(await ids({ q: "https://www.roblox.com/games/31" })).toEqual([]);
     for (const sort of ["delta", "visits", "revenue", "rating", "age", "updated", "name"]) for (const tf of ["7d", "30d", "6m", "12m", "ALL"]) expect((await ids({ sort, tf, like: 50, age: "old", upd: "stale", fmt: "m", genre: "RPG" })).length).toBe(4);
     const o = await overview(db);
     expect(o.tiers.zero.games).toBe(1); expect(o.pending).toBe(1); expect(o.ccu).toBe(17_040);
@@ -186,6 +187,13 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(await get(3)).toMatchObject({ peak: 95_000, record: null });
     write([{ id: 3, n: "x", p: 1, from: "2024-12-31", s: "b" }]); await expect(importPeaks(db, file)).rejects.toThrow("fonte sconosciuta");
     write([]); await importPeaks(db, file); await db.query("DELETE FROM universes WHERE universe_id=77");
+  });
+  it("mette in fila per voto contando quanti sono i voti", async () => {
+    await enqueueUniverses(db, [50, 51, 52], "manual");
+    await ingestBatch(db, [50, 51, 52], [snap(50, 5, { name: "voto a", upVotes: 2, downVotes: 0 }), snap(51, 5, { name: "voto b", upVotes: 98_000, downVotes: 2000 }), snap(52, 5, { name: "voto c", upVotes: 0, downVotes: 0 })], new Date(now));
+    const ids = async (dir: string) => (await explorer(db, P({ q: "voto", sort: "rating", dir }))).rows.map((x) => x.id);
+    expect(await ids("desc")).toEqual([51, 50, 52]); expect(await ids("asc")).toEqual([50, 51, 52]); // senza voti sta sempre in fondo
+    await db.query("DELETE FROM universes WHERE universe_id IN (50,51,52)");
   });
   it("importa il catalogo di partenza una volta sola e non tocca i giochi già noti", async () => {
     const at = Math.floor(now / 1000) - 3600, file = path.join(mkdtempSync(path.join(tmpdir(), "ut-")), "c.ndjson.gz");

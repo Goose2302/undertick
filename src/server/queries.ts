@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Db } from "./db.ts";
 import { TF } from "../lib/timeframes.ts";
+import { placeFromLink } from "../lib/roblox-link.ts";
 import type { Basis } from "../lib/revenue.ts";
 import { MIN_PLAYERS, MIN_KNOWN_GROWTH, MIN_STARTED, MIN_THEME_GAMES, STARTED_VISITS, successScore, themeScores, type Parts } from "../lib/success.ts";
 import { KINDS, kindOf, middle, MIN_PASS_GAMES, MIN_SHOPS, MISSING_SHARE, PASS_SIZES, priceStats, shopOffers, whereIs, type KindKey, type Offer } from "../lib/passes.ts";
@@ -51,6 +52,9 @@ const COLS = `u.universe_id, u.root_place_id, u.name, u.creator_name, u.icon_url
 const FROM = "FROM universe_stats s JOIN universes u USING (universe_id) LEFT JOIN stores p USING (universe_id) LEFT JOIN known_peaks k USING (universe_id)";
 const PEAK = "GREATEST(s.peak_all, k.players)"; // GREATEST ignora i NULL
 
+/** Per l'ordine ogni gioco parte da 200 voti all'88%, la media di tutti i voti del catalogo: un 100% con due voti non passa davanti a un 98% con un milione. */
+const RATING = "CASE WHEN s.like_ratio IS NOT NULL THEN (COALESCE(u.up_votes,0) + 176) / (COALESCE(u.up_votes,0) + COALESCE(u.down_votes,0) + 200.0) END";
+
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const text = (v: unknown) => (v as string | null) || null;
@@ -96,7 +100,9 @@ function select(p: ExplorerParams) {
   const where: string[] = ["u.gone_at IS NULL"];
   const args: unknown[] = [];
   const arg = (v: unknown) => `$${args.push(v)}`;
-  if (p.q) {
+  const place = placeFromLink(p.q);
+  if (place) where.push(`u.root_place_id = ${arg(place)}::bigint`);
+  else if (p.q) {
     const id = /^\d{4,}$/.test(p.q) ? arg(p.q) : null;
     const like = arg(`%${p.q.replace(/[\\%_]/g, "\\$&")}%`);
     where.push(`(u.name ILIKE ${like} OR u.creator_name ILIKE ${like}${id ? ` OR u.universe_id=${id}::bigint OR u.root_place_id=${id}::bigint` : ""})`);
@@ -110,7 +116,7 @@ function select(p: ExplorerParams) {
   if (p.genre) where.push(`u.genre = ${arg(p.genre)}::text`);
   const cond = where.join(" AND ");
   const delta = DELTA[p.tf];
-  const col = { playing: "s.playing", delta, visits: "s.visits", vday: "s.visits_day", revenue: "s.rev_mid", rating: "s.like_ratio", age: "u.created_at", updated: "u.updated_at", name: "lower(u.name)", peak: PEAK }[p.sort];
+  const col = { playing: "s.playing", delta, visits: "s.visits", vday: "s.visits_day", revenue: "s.rev_mid", rating: RATING, age: "u.created_at", updated: "u.updated_at", name: "lower(u.name)", peak: PEAK }[p.sort];
   // Finché manca lo storico la variazione è vuota per tutti: allora contano i giocatori, non il numero del gioco.
   const then = p.sort === "delta" ? "s.playing DESC NULLS LAST, " : "";
   return { cond, args, arg, order: `${col} ${p.dir === "asc" ? "ASC" : "DESC"} NULLS LAST, ${then}s.universe_id` };

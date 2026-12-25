@@ -4,7 +4,7 @@ import { CornerDownLeft, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { api } from "@/lib/api-client";
-import { fmtCompact } from "@/lib/format";
+import { fmtPlayers } from "@/lib/format";
 import { sound } from "@/lib/sound";
 import type { CreatorPage, ExplorerPage } from "@/lib/types";
 import { GameIcon } from "./bits";
@@ -30,7 +30,7 @@ export function Palette() {
   const games = useQuery({ queryKey: ["palette", term], enabled: on, queryFn: () => api<ExplorerPage>(`/api/explorer?limit=7&q=${enc}`) });
   const people = useQuery({ queryKey: ["palette-creators", term], enabled: on, queryFn: () => api<CreatorPage>(`/api/creators?limit=3&q=${enc}`) });
   const hits: Hit[] = term.length < 2 ? PAGES : [
-    ...(games.data?.rows ?? []).map((g) => ({ key: `g${g.id}`, label: g.name, note: `${fmtCompact(g.playing)} players`, href: `/games/${g.id}`, icon: g })),
+    ...(games.data?.rows ?? []).map((g) => ({ key: `g${g.id}`, label: g.name, note: fmtPlayers(g.playing), href: `/games/${g.id}`, icon: g })),
     ...(people.data?.rows ?? []).map((c) => ({ key: `c${c.type}${c.id}`, label: c.name, note: `Creator, ${c.games} ${c.games === 1 ? "game" : "games"}`, href: `/games?creator=${c.type}:${c.id}`, icon: c.top })),
     { key: "all", label: `All results for “${term}”`, note: "Games", href: `/games?q=${enc}` },
   ];

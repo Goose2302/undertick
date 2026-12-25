@@ -12,6 +12,7 @@ export function fmtCompact(v: number | null | undefined): string {
   for (const [n, u] of [[1e9, "B"], [1e6, "M"], [1e3, "k"]] as const) if (a >= n * 0.9995) return (a / n >= 100 ? int : dec).format(v / n) + u;
   return int.format(v);
 }
+export const fmtPlayers = (v: number | null | undefined) => `${fmtCompact(v)} ${v === 1 ? "player" : "players"}`;
 /** Dollari in forma compatta. Sotto un dollaro la stima non distingue tra pochi centesimi. */
 export function fmtUsd(v: number | null | undefined): string {
   if (v === null || v === undefined) return DASH;

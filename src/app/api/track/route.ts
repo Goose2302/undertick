@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { placeFromLink } from "@/lib/roblox-link";
 import { getDb } from "@/server/db";
 import { assertSameOrigin, handler } from "@/server/api";
 import { enqueueUniverses, ingestBatch, saveStores } from "@/server/ingest/ingest";
@@ -11,7 +12,7 @@ export const POST = handler(async (req: Request) => {
   assertSameOrigin(req);
   const { input } = z.object({ input: z.string().trim().min(2).max(300) }).parse(await req.json());
   const src = getSource(), db = await getDb();
-  const place = input.match(/roblox\.com\/(?:[a-z-]+\/)?games\/(\d+)/i)?.[1];
+  const place = placeFromLink(input);
   let ids: number[];
   try {
     if (place) ids = [await src.placeToUniverse(Number(place))].filter((x): x is number => x !== null);

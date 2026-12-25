@@ -2,6 +2,11 @@
 
 ## In attesa del sì
 
+- Games sul telefono: i nomi non sono più tagliati a una lettera quando ordini per revenue, e la colonna che scegli per l'ordine ora si vede sempre.
+- Games, ordine per voto: contano anche quanti voti ha un gioco. Prima erano in cima giochi vuoti con il 100% e pochissimi voti.
+- Ricerca: incollando il link Roblox di un gioco che è già nel catalogo, il gioco si trova subito.
+- Correzioni piccole: Invio sceglie il primo gioco in Compare, niente date ripetute sotto i grafici di pochi giorni, "1 player" al singolare.
+
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
