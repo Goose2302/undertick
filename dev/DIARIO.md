@@ -3,6 +3,7 @@
 ## In attesa del sì
 
 - 3.396 giochi in più nel catalogo (51.732 in tutto).
+- Nella scheda di ogni gioco: i suoi pass confrontati con quelli dei giochi simili (sotto, dentro o sopra il prezzo solito) e i tipi di pass che i simili vendono e lui no.
 
 ## Idee
 
@@ -10,9 +11,9 @@
 - Avviso quando un gioco nella Watchlist fa un aggiornamento, con l'effetto sui giocatori dopo 24 ore.
 - Orari migliori: quando un genere ha più giocatori, per giorno e ora.
 - Confronto fra creator, come quello fra giochi.
-- Nella scheda di un gioco: ogni pass confrontato con il prezzo solito del suo tipo e genere (la logica è già in `src/lib/passes.ts`).
 - Prezzi dei pass nei giochi che guadagnano di più: per ora no, perché la nostra stima delle revenue parte proprio dal prezzo dei pass e il risultato si confermerebbe da solo.
-- Pass che mancano: i tipi di pass che i giochi simili vendono e il tuo no.
+- Lo stesso confronto dei pass anche in My Games (il riquadro è `PassCheckPanel`, basta l'id del gioco): va provato con una chiave Open Cloud vera.
+- Riconoscere più tipi di pass: nei giochi più grandi molti nomi (set, personaggi, pacchetti) restano senza tipo e non si possono confrontare.
 - Eventi ufficiali di Roblox segnati sui grafici e in Trending: durante un evento i giochi partner salgono per l'evento, non per il tema. Il primo è Giftsplosion, dal 17 al 31 dicembre 2026, con 29 giochi partner.
 
 ## Da migliorare

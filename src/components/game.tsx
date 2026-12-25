@@ -11,6 +11,7 @@ import { basket, BASIS_LABEL, CONVERSION, DEFAULT_BASKET, DEV_SHARE, DEVEX_RATE,
 import { sound } from "@/lib/sound";
 import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type GameDetail, type Series, type Timeframe } from "@/lib/types";
 import { Backdrop, StarButton, Tilt } from "./fx";
+import { PassCheckPanel } from "./pass-check";
 import { rateOf, RealSales, SalesNow, Shop } from "./sales";
 import { Delta, GameIcon, GameName, LoadError, Playing, Revenue, Spark } from "./bits";
 
@@ -52,14 +53,13 @@ export function Game({ id }: { id: number }) {
       <Facts g={g} place={place} />
       <History g={g} others={others} toggle={toggle} metric={metric} setMetric={setMetric} />
       {metric === "sales" && <>{mine.data?.games.some((x) => x.id === g.id) && <RealSales id={g.id} name={g.name} />}<Shop g={g} /></>}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <RevenuePanel g={g} place={place} hasStore={!!store} earning={ranks.find((r) => r.id === "top-earning")?.rank ?? null} />
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-5">
-          {metric !== "sales" && <section className="panel p-5"><h2 className="text-[16px] font-semibold">Game passes on sale</h2>
-            {!store ? <p className="mt-2 text-soft">Prices have not been read yet.</p> : !store.passes.length ? <p className="mt-2 text-soft">This game sells no game passes. Items sold inside the game are under Sales, above.</p> : <Passes passes={store.passes} at={store.at} />}</section>}
+          <RevenuePanel g={g} place={place} hasStore={!!store} earning={ranks.find((r) => r.id === "top-earning")?.rank ?? null} />
           <section className="panel p-5"><h2 className="text-[16px] font-semibold">On the Roblox charts</h2>
             {ranks.length ? <ul className="mt-2">{ranks.map((r) => <li key={r.id}><Link href={`/charts?id=${encodeURIComponent(r.id)}`} className="flex justify-between gap-3 border-t border-line py-2 hover:text-accent first:border-0"><span>{r.name}</span><b className="num font-semibold">#{r.rank}</b></Link></li>)}</ul> : <p className="mt-2 text-soft">Not on any chart right now.</p>}</section>
         </div>
+        <PassCheckPanel id={g.id} readAt={store?.at ?? null} />
       </div>
       {similar.length > 0 && <section className="panel overflow-hidden"><h2 className="px-5 pt-5 pb-2 text-[16px] font-semibold">Similar games{g.sub ?? g.genre ? `, ${g.sub ?? g.genre}` : ""}</h2>
         <table className="data"><thead><tr><th className="text-left">Game</th><th className="text-right">Players</th><th className="text-right">24h</th><th className="hidden text-left md:table-cell">Trend</th><th className="hidden text-right sm:table-cell">Est. revenue per day</th><th><span className="sr-only">Compare</span></th></tr></thead>
@@ -160,12 +160,4 @@ function RevenuePanel({ g, place, hasStore, earning }: { g: ExplorerRow; place: 
       </>}
     </section>
   );
-}
-
-function Passes({ passes, at }: { passes: [string, number][]; at: string }) {
-  const [all, setAll] = useState(false), rows = all ? passes : passes.slice(0, 7);
-  return <>
-    <table className="data mt-1"><tbody>{rows.map(([n, p], i) => <tr key={i}><td className="w-full max-w-0 truncate !pl-0">{n}</td><td className="num whitespace-nowrap !pr-0 text-right font-medium">{fmtInt(p)} Robux</td></tr>)}</tbody></table>
-    <p className="mt-2 flex justify-between gap-3 text-[13px] text-soft"><span>Prices read {fmtAgo(at)}</span>{passes.length > 7 && <button type="button" className="underline hover:text-ink" onClick={() => setAll(!all)}>{all ? "Show less" : `Show all ${passes.length}`}</button>}</p>
-  </>;
 }

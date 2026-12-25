@@ -68,3 +68,26 @@ export function comparePrice(prices: PriceCount[], price: number): { more: numbe
   const all = more + same + less || 1;
   return { more: more / all * 100, same: same / all * 100, less: less / all * 100 };
 }
+
+const SCALE_FROM = 5, SCALE_TO = 10_000;
+/** Dove sta un prezzo su una scala da 0 a 100, da 5 a 10.000 Robux in proporzione: tra 50 e 100 c'è lo stesso spazio che tra 500 e 1.000. */
+export const priceToScale = (p: number) => Math.min(100, Math.max(0, Math.log(Math.max(p, SCALE_FROM) / SCALE_FROM) / Math.log(SCALE_TO / SCALE_FROM) * 100));
+export const scaleToPrice = (s: number) => { const v = SCALE_FROM * (SCALE_TO / SCALE_FROM) ** (s / 100), m = v < 100 ? 1 : v < 1000 ? 10 : 100; return Math.round(v / m) * m; };
+
+export interface Offer { pass: string; price: number }
+/** Il listino di un gioco ridotto a un'offerta per tipo, con il prezzo di mezzo se ne vende più d'uno. "all" sono tutti i pass insieme. Vuoto se non vende niente. */
+export function shopOffers(passes: [name: string, price: number][]): Map<KindKey | "all", Offer> {
+  const by = new Map<KindKey | "all", [string, number][]>(), list = passes.filter(([, price]) => price > 0);
+  if (list.length) by.set("all", list);
+  for (const pass of list) { const kind = kindOf(pass[0]); if (kind) by.set(kind, [...(by.get(kind) ?? []), pass]); }
+  return new Map([...by].map(([kind, own]) => { const price = middle(own.map(([, p]) => p)); return [kind, { pass: own.find(([, p]) => p === price)![0], price }]; }));
+}
+
+export type Where = "below" | "usual" | "above";
+/** Rispetto alla metà centrale dei giochi. Gli estremi contano come prezzi soliti. */
+export const whereIs = (price: number, s: Pick<PriceStats, "low" | "high">): Where => (price < s.low ? "below" : price > s.high ? "above" : "usual");
+
+/** Con meno giochi simili di così i tipi di pass non arrivano quasi mai a MIN_PASS_GAMES: si passa a un gruppo più largo. */
+export const MIN_SHOPS = 40;
+/** Un tipo "manca" solo se lo vende almeno questa percentuale dei giochi simili. */
+export const MISSING_SHARE = 15;

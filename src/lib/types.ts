@@ -1,4 +1,4 @@
-import type { KindKey, PriceStats } from "./passes.ts";
+import type { KindKey, PriceStats, Where } from "./passes.ts";
 import type { Basis } from "./revenue.ts";
 import type { Parts } from "./success.ts";
 
@@ -56,6 +56,18 @@ export interface PassPrices {
   read: number; selling: number; passes: number; named: number;
   shop: { count: number; cheapest: number; dearest: number } | null;
   kinds: PassKindRow[]; genres: { name: string; games: number }[]; themes: { name: string; games: number }[];
+}
+/** I tipi di pass senza la lista dei prezzi, che nella scheda di un gioco non serve. `share` è la percentuale dei giochi simili che lo vende. */
+export interface PassKindUsual { kind: KindKey; label: string; games: number; share: number; low: number; mid: number; high: number }
+/** I pass di un gioco accanto a quelli dei giochi simili. */
+export interface PassCheck {
+  /** Quando abbiamo letto il listino, o null se non è ancora successo. */
+  at: string | null;
+  /** Con chi si confronta: tema e genere sono null quando il gruppo è più largo. Null se nel catalogo non ci sono abbastanza giochi. */
+  group: { theme: string | null; genre: string | null; min: number; games: number; count: number } | null;
+  /** `kind` è null quando il nome non lo dice, `usual` quando lo vendono troppo pochi giochi simili. */
+  passes: { name: string; price: number; kind: string | null; usual: PassKindUsual | null; where: Where | null }[];
+  missing: (PassKindUsual & { example: { id: number; name: string; icon: string | null; pass: string; price: number } })[];
 }
 export interface Trending { rows: TrendRow[]; pool: number; matching: number; themes: ThemeRow[] }
 export interface ChartList { id: string; name: string; at: string; rows: (ExplorerRow & { rank: number })[] }

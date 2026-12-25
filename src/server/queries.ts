@@ -3,8 +3,8 @@ import type { Db } from "./db.ts";
 import { TF } from "../lib/timeframes.ts";
 import type { Basis } from "../lib/revenue.ts";
 import { MIN_PLAYERS, MIN_KNOWN_GROWTH, MIN_STARTED, MIN_THEME_GAMES, STARTED_VISITS, successScore, themeScores, type Parts } from "../lib/success.ts";
-import { KINDS, kindOf, middle, MIN_PASS_GAMES, PASS_SIZES, priceStats, type KindKey } from "../lib/passes.ts";
-import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Overview, type PassKindRow, type PassPrices, type Point, type Series, type Timeframe, type ThemeRow, type Trending, type TrendRow } from "../lib/types.ts";
+import { KINDS, kindOf, middle, MIN_PASS_GAMES, MIN_SHOPS, MISSING_SHARE, PASS_SIZES, priceStats, shopOffers, whereIs, type KindKey, type Offer } from "../lib/passes.ts";
+import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Overview, type PassCheck, type PassKindRow, type PassKindUsual, type PassPrices, type Point, type Series, type Timeframe, type ThemeRow, type Trending, type TrendRow } from "../lib/types.ts";
 
 export const explorerParams = z.object({
   q: z.string().trim().max(80).default(""),
@@ -211,24 +211,14 @@ export async function passPrices(db: Db, p: z.infer<typeof passParams>): Promise
     db.query<{ genre: string; sub: string | null; games: number }>(
       `SELECT u.genre, u.genre_l2 AS sub, count(*)::int AS games ${FROM} WHERE u.gone_at IS NULL AND s.playing >= $1::int AND u.genre <> '' AND jsonb_array_length(p.passes) > 0 GROUP BY 1, 2`, [p.min]),
   ]);
-  type Offer = { row: (typeof rows)[number]; pass: string; price: number };
-  const by = new Map<KindKey | "all", Offer[]>(), counts: number[] = [], low: number[] = [], high: number[] = [];
-  const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const list = m.get(k); if (list) list.push(v); else m.set(k, [v]); };
+  const by = new Map<KindKey | "all", (Offer & { row: (typeof rows)[number] })[]>(), counts: number[] = [], low: number[] = [], high: number[] = [];
   let passes = 0, named = 0;
   for (const row of rows) {
-    const mine = new Map<KindKey | "all", [string, number][]>(), list = row.passes.filter(([, price]) => price > 0);
-    if (!list.length) continue;
-    for (const pass of list) {
-      const kind = kindOf(pass[0]);
-      if (kind) { named++; push(mine, kind, pass); }
-    }
-    mine.set("all", list); passes += list.length;
-    const prices = list.map(([, price]) => price);
+    const prices = row.passes.map(([, price]) => price).filter((price) => price > 0);
+    if (!prices.length) continue;
+    passes += prices.length; named += row.passes.filter(([name, price]) => price > 0 && kindOf(name)).length;
     counts.push(prices.length); low.push(Math.min(...prices)); high.push(Math.max(...prices));
-    for (const [kind, own] of mine) {
-      const price = middle(own.map(([, v]) => v));
-      push(by, kind, { row, pass: own.find(([, v]) => v === price)![0], price });
-    }
+    for (const [kind, offer] of shopOffers(row.passes)) { const list = by.get(kind); if (list) list.push({ ...offer, row }); else by.set(kind, [{ ...offer, row }]); }
   }
   const kinds = [{ key: "all" as const, label: "All passes" }, ...KINDS].flatMap(({ key, label }): PassKindRow[] => {
     const offers = by.get(key) ?? [], stats = priceStats(offers.map((o) => o.price));
@@ -242,6 +232,42 @@ export async function passPrices(db: Db, p: z.infer<typeof passParams>): Promise
   return {
     read: rows.length, selling: counts.length, passes, named, shop: counts.length >= MIN_PASS_GAMES ? { count: middle(counts), cheapest: middle(low), dearest: middle(high) } : null,
     kinds, genres: total(groups, (g) => g.genre), themes: p.genre ? total(groups.filter((g) => g.genre === p.genre), (g) => g.sub) : [],
+  };
+}
+
+/** I pass di un gioco accanto a quelli dei giochi simili: prima lo stesso tema, poi lo stesso genere, poi tutti, finché i giochi che vendono pass bastano. Il gioco stesso non conta mai. */
+export async function passCheck(db: Db, id: number): Promise<PassCheck | null> {
+  const me = (await db.query<{ genre: string | null; sub: string | null; passes: [string, number][] | null; at: string | null }>(
+    "SELECT u.genre, u.genre_l2 AS sub, p.passes, p.at FROM universes u LEFT JOIN stores p USING (universe_id) WHERE u.universe_id=$1", [id]))[0];
+  if (!me) return null;
+  const genre = me.genre && me.genre !== "All" ? me.genre : null, sub = genre ? text(me.sub) : null; // "All" è il valore di Roblox per chi non ha scelto
+  const levels = [...(sub ? [[genre, sub, 1000], [genre, sub, 100]] as const : []), ...(genre ? [[genre, null, 1000], [genre, null, 100]] as const : []), [null, null, 1000] as const, [null, null, 100] as const];
+  let group: PassCheck["group"] = null;
+  const by = new Map<KindKey | "all", (Offer & { id: number; game: string; icon: string | null })[]>();
+  for (const [g, t, min] of levels) {
+    const rows = await db.query<{ universe_id: number; name: string; icon_url: string | null; passes: [string, number][] }>(
+      `SELECT u.universe_id, u.name, u.icon_url, p.passes ${FROM} WHERE u.gone_at IS NULL AND u.universe_id<>$1 AND s.playing >= $2::int AND jsonb_array_length(p.passes) > 0
+         AND ($3::text IS NULL OR u.genre = $3::text) AND ($4::text IS NULL OR u.genre_l2 = $4::text) ORDER BY s.playing DESC, u.universe_id`, [id, min, g, t]);
+    const shops = rows.map((row) => ({ row, offers: shopOffers(row.passes) })).filter((x) => x.offers.size);
+    if (shops.length < MIN_SHOPS) continue;
+    group = { theme: t, genre: g, min, games: shops.length, count: middle(shops.map((x) => x.row.passes.filter(([, price]) => price > 0).length)) };
+    for (const { row, offers } of shops) for (const [kind, o] of offers) by.set(kind, [...(by.get(kind) ?? []), { ...o, id: Number(row.universe_id), game: text(row.name) ?? `Game ${row.universe_id}`, icon: text(row.icon_url) }]);
+    break;
+  }
+  const usual = new Map(KINDS.flatMap(({ key, label }): [KindKey, PassKindUsual][] => {
+    const offers = by.get(key) ?? [], s = priceStats(offers.map((o) => o.price));
+    return s && group ? [[key, { kind: key, label, games: s.games, share: s.games / group.games * 100, low: s.low, mid: s.mid, high: s.high }]] : [];
+  }));
+  const mine = (me.passes ?? []).filter(([, price]) => price > 0).sort((a, b) => b[1] - a[1]), sold = new Set(mine.map(([name]) => kindOf(name)));
+  return {
+    at: iso(me.at), group,
+    passes: mine.map(([name, price]) => {
+      const kind = kindOf(name), u = (kind && usual.get(kind)) || null;
+      return { name, price, kind: KINDS.find((k) => k.key === kind)?.label ?? null, usual: u, where: u && whereIs(price, u) };
+    }),
+    // Senza un listino letto non sappiamo cosa manca.
+    missing: !me.at ? [] : [...usual.values()].filter((u) => u.share >= MISSING_SHARE && !sold.has(u.kind)).sort((a, b) => b.share - a.share).slice(0, 5)
+      .map((u) => { const o = by.get(u.kind)![0]!; return { ...u, example: { id: o.id, name: o.game, icon: o.icon, pass: o.pass, price: o.price } }; }),
   };
 }
 
