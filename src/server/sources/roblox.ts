@@ -9,7 +9,9 @@ import type { CatalogSource, ChartList, FoundGame, GameSnapshot, Pass, StoreItem
  */
 // Distanze minime sotto i limiti che Roblox dichiara negli header (search 4/s, creator 30/min, pass 50/s).
 const LANE = {
-  games: { name: "games", spacing: 3000 },
+  // /v1/games ha anche un limite non dichiarato, 550 giochi al minuto (misurato il 24 dicembre 2026): la raccolta ne usa 460, il resto va ai grafici live.
+  games: { name: "games", spacing: 6500 },
+  live: { name: "live", spacing: 1500 }, // poche righe a richiesta: i giochi aperti e, una volta al minuto, i 50 più giocati
   votes: { name: "votes", spacing: 1000 },
   creator: { name: "creator", spacing: 2500 },
   groups: { name: "groups", spacing: 1500 },
@@ -57,6 +59,13 @@ export class RobloxSource implements CatalogSource {
         playing: g.playing!, visits: g.visits ?? 0, favorites: g.favoritedCount ?? null,
         upVotes: v.get(g.id)?.upVotes ?? null, downVotes: v.get(g.id)?.downVotes ?? null,
       }));
+  }
+
+  async players(ids: number[]) {
+    if (!ids.length) return [];
+    const { data } = await this.http.json<{ data?: ApiGame[] }>(`https://games.roblox.com/v1/games?universeIds=${ids.join(",")}`, LANE.live, undefined, 0);
+    if (!Array.isArray(data.data)) throw new Error("Unexpected response from /v1/games: data[] is missing");
+    return data.data.flatMap((g) => (g.id > 0 && typeof g.playing === "number" ? [{ id: g.id, playing: g.playing, visits: g.visits ?? 0 }] : []));
   }
 
   async charts(): Promise<ChartList[]> {

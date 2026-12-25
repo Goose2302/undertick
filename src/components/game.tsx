@@ -12,6 +12,7 @@ import { sound } from "@/lib/sound";
 import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type GameDetail, type Series, type Timeframe } from "@/lib/types";
 import { Backdrop, StarButton, Tilt } from "./fx";
 import { PassCheckPanel } from "./pass-check";
+import { LIVE_SPANS, LiveChart, type LiveSpan } from "./live-chart";
 import { rateOf, RealSales, SalesNow, Shop } from "./sales";
 import { Delta, GameIcon, GameName, LoadError, Playing, Revenue, Spark } from "./bits";
 
@@ -85,7 +86,9 @@ function Facts({ g, place }: { g: ExplorerRow; place: GameDetail["place"] }) {
 }
 
 function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; others: Other[]; toggle: (g: ExplorerRow | Other) => void; metric: Metric; setMetric: (m: Metric) => void }) {
-  const [tf, setTf] = useState<Timeframe>("24h"), [table, setTable] = useState(false);
+  const [tf, setTf] = useState<Timeframe>("24h"), [table, setTable] = useState(false), [near, setNear] = useState<LiveSpan | null>("live");
+  // Le viste live mostrano solo i giocatori di questo gioco: con un confronto o un'altra misura si torna al periodo scelto.
+  const live = metric === "avg" && !others.length ? near : null;
   const rate = rateOf(g)?.mid ?? null, all: Other[] = [{ id: g.id, name: g.name, slot: 0, rate }, ...others];
   const sales = metric === "sales", num = sales ? fmtRate : fmtInt;
   const qs = useQueries({ queries: all.map((x) => ({ queryKey: ["series", x.id, tf], queryFn: () => api<Series>(`/api/games/${x.id}/series?tf=${tf}`), refetchInterval: 60_000, placeholderData: keepPreviousData })) });
@@ -104,23 +107,26 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
     <section className="panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="seg" role="group" aria-label="Metric">{METRICS.map(([k, l], i) => <button key={k} type="button" aria-pressed={metric === k} onClick={() => { sound.play("step", i); setMetric(k); }}>{l}</button>)}</div>
-        <div className="seg max-w-full overflow-x-auto" role="group" aria-label="Period">{TIMEFRAMES.map((t, i) => <button key={t} type="button" aria-pressed={tf === t} onClick={() => { sound.play("step", i); setTf(t); }}>{t === "ALL" ? "All" : t}</button>)}</div>
+        <div className="seg max-w-full flex-wrap" role="group" aria-label="Period">
+          {metric === "avg" && !others.length && LIVE_SPANS.map(([k, l], i) => <button key={k} type="button" aria-pressed={live === k} className="inline-flex items-center gap-1.5" onClick={() => { sound.play("step", i); setNear(k); }}>{k === "live" && <i className="size-1.5 rounded-full bg-up" aria-hidden="true" />}{l}</button>)}
+          {TIMEFRAMES.map((t, i) => <button key={t} type="button" aria-pressed={!live && tf === t} onClick={() => { sound.play("step", i + LIVE_SPANS.length); setNear(null); setTf(t); }}>{t === "ALL" ? "All" : t}</button>)}</div>
       </div>
+      {live && <LiveChart id={g.id} name={g.name} span={live} />}
       {sales && <SalesNow g={g} />}
-      {vals.length > 1 && <p className="num mt-4 flex flex-wrap gap-x-5 text-[13px] text-soft">{([["High", Math.max(...vals)], ["Average", vals.reduce((a, b) => a + b, 0) / vals.length], ["Low", Math.min(...vals)]] as const).map(([l, v]) => <span key={l}>{l} <b className="font-semibold text-ink">{num(v)}</b></span>)}</p>}
-      <div className="mt-2">
+      {!live && vals.length > 1 && <p className="num mt-4 flex flex-wrap gap-x-5 text-[13px] text-soft">{([["High", Math.max(...vals)], ["Average", vals.reduce((a, b) => a + b, 0) / vals.length], ["Low", Math.min(...vals)]] as const).map(([l, v]) => <span key={l}>{l} <b className="font-semibold text-ink">{num(v)}</b></span>)}</p>}
+      {!live && <div className="mt-2">
         {qs[0]?.isError ? <LoadError what="The history" error={qs[0].error!} retry={() => void qs[0]!.refetch()} />
           : s && main.length < 2 ? <p className="grid h-[340px] place-items-center text-center text-soft">{sales && rate === null ? "There is no estimate to draw without players or a recent reading." : metric === "visits" ? "Counting visits takes more readings. Undertick reads the biggest games every 5 minutes." : "There is only one reading so far. The curve builds up with the next ones."}</p>
           : <Plot lines={lines} events={metric === "avg" ? events : []} height={340} live={tf === "24h"} dayScale={dayScale} format={num} label={`${sales ? "Estimated purchases per hour" : metric === "avg" ? "Players" : "Visits"} for ${g.name}, period ${tf}`} />}
-      </div>
+      </div>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {all.length > 1 && all.map((x) => <span key={x.id} className="inline-flex min-h-8 max-w-60 items-center gap-2 rounded-lg bg-raise px-2.5"><i className="h-[3px] w-3 rounded" style={{ background: COLORS[x.slot] }} /><span className="truncate">{x.name}</span>{x.slot > 0 && <button type="button" aria-label={`Remove ${x.name} from the comparison`} onClick={() => toggle(x)} className="-mr-1 p-1 text-soft hover:text-ink"><X className="size-3.5" /></button>}</span>)}
         {others.length < 3 && <GamePicker exclude={all.map((x) => x.id)} onPick={toggle} />}
-        <button type="button" className="ctl ml-auto" aria-pressed={table} onClick={() => setTable(!table)}>Table</button>
+        {!live && <button type="button" className="ctl ml-auto" aria-pressed={table} onClick={() => setTable(!table)}>Table</button>}
       </div>
       {sales && <p className="mt-3 text-[13px] text-soft">This is an estimate: today's revenue estimate divided by a typical purchase of {fmtInt(basket(g.passMedian))} Robux, following the players online. Roblox does not publish sales of other people's games. If this game is yours, connect it in <Link className="underline" href="/my-games">My Games</Link> to see the real ones here.</p>}
-      {short && <p className="mt-3 text-[13px] text-soft">Readings for this game start on {fmtDate(s!.historyFrom! * 1000)}. Roblox does not provide earlier history, so the chart grows over time.</p>}
-      {table && <div className="mt-3 max-h-72 overflow-auto"><table className="data num"><thead><tr><th className="text-left">When</th><th className="text-right">Average players</th><th className="text-right">High</th><th className="text-right">Visits</th>{sales && <th className="text-right">Est. purchases per hour</th>}</tr></thead><tbody>{[...(s?.points ?? [])].reverse().map((p) => <tr key={p.t}><td>{new Date(p.t * 1000).toLocaleString("en-US", dayScale ? { dateStyle: "medium" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</td><td className="text-right">{fmtInt(p.avg)}</td><td className="text-right">{fmtInt(p.max)}</td><td className="text-right">{fmtInt(p.visits)}</td>{sales && <td className="text-right">{rate === null ? "–" : fmtRate(p.avg * rate)}</td>}</tr>)}</tbody></table></div>}
+      {short && !live && <p className="mt-3 text-[13px] text-soft">Readings for this game start on {fmtDate(s!.historyFrom! * 1000)}. Roblox does not provide earlier history, so the chart grows over time.</p>}
+      {table && !live && <div className="mt-3 max-h-72 overflow-auto"><table className="data num"><thead><tr><th className="text-left">When</th><th className="text-right">Average players</th><th className="text-right">High</th><th className="text-right">Visits</th>{sales && <th className="text-right">Est. purchases per hour</th>}</tr></thead><tbody>{[...(s?.points ?? [])].reverse().map((p) => <tr key={p.t}><td>{new Date(p.t * 1000).toLocaleString("en-US", dayScale ? { dateStyle: "medium" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</td><td className="text-right">{fmtInt(p.avg)}</td><td className="text-right">{fmtInt(p.max)}</td><td className="text-right">{fmtInt(p.visits)}</td>{sales && <td className="text-right">{rate === null ? "–" : fmtRate(p.avg * rate)}</td>}</tr>)}</tbody></table></div>}
     </section>
   );
 }

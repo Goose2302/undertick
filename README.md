@@ -94,6 +94,7 @@ With `DATABASE_URL` set, `UNDERTICK_SECRET` is required to connect My Games, and
 ## Rhythm and limits
 
 - **Readings by size.** Every 5 minutes above 10,000 players, 15 minutes from 1,000 to 9,999, 1 hour from 100 to 999, 6 hours from 1 to 99. Empty games start at 24 hours and double up to 30 days.
+- **Live charts.** The Live, 5m, 15m, 30m and 1h periods on a game page move by themselves. A game open in a page is read every 5 seconds, the 50 biggest once a minute (kept in memory only). Roblox publishes a new count every minute or two, and its servers alternate between the old and the new number for a while: `src/lib/steady.ts` drops those jumps.
 - **Item lists.** On opening the Sales tab if older than 10 minutes, then hourly for 14 days. Daily for games above 1,000 players.
 - **Roblox limits respected.** Each API has a minimum gap between requests and waits as long as `Retry-After` asks after a 429 (`src/server/sources/`).
 - **Retention.** Single readings 14 days, hourly averages 120 days, daily averages forever.

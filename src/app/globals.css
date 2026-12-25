@@ -42,6 +42,8 @@ main > :nth-child(2) { animation-delay: 50ms; } main > :nth-child(3) { animation
 .skeleton { background: linear-gradient(100deg, var(--color-raise) 35%, #262b37 50%, var(--color-raise) 65%) 0 0 / 240% 100%; animation: sweep 1.5s linear infinite; border-radius: 6px; }
 @keyframes sweep { from { background-position: 120% 0 } to { background-position: -120% 0 } }
 .live-dot { position: relative; } .live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: ping 2.2s ease-out infinite; }
+/* Il pallino in fondo al grafico live: alone fisso e onda più larga. */
+.live-tip { box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-up) 25%, transparent), 0 0 16px color-mix(in srgb, var(--color-up) 65%, transparent); } .live-tip::after { animation-duration: 1.7s; }
 @keyframes ping { from { opacity: .7; transform: none } 70%, to { opacity: 0; transform: scale(3.2) } }
 /* Stella dei preferiti: scatto della stella e otto scintille. */
 .star-on svg { animation: pop 420ms cubic-bezier(.2,1.6,.4,1); }

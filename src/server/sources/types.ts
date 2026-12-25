@@ -16,6 +16,8 @@ export interface StoreItem { kind: "pass" | "product"; id: number; name: string;
 export interface CatalogSource {
   /** Massimo 50 id. Gli id mancanti nella risposta sono giochi rimossi o moderati. */
   fetchGames(ids: number[]): Promise<GameSnapshot[]>;
+  /** Solo giocatori e visite, per i grafici live. Massimo 50 id. */
+  players(ids: number[]): Promise<{ id: number; playing: number; visits: number }[]>;
   /** Tutte le classifiche pubbliche della pagina Charts di Roblox, nell'ordine originale. */
   charts(): Promise<ChartList[]>;
   /** Tutti i giochi pubblici di un creator: è la via per i titoli a 0 CCU. */

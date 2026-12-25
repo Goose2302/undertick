@@ -5,7 +5,9 @@ export async function register() {
   const g = globalThis as unknown as { __undertickWorker?: boolean };
   if (g.__undertickWorker) return;
   g.__undertickWorker = true;
-  const [{ getDb }, { getSource }, { startWorker }] = await Promise.all([import("./server/db"), import("./server/sources"), import("./worker/loops")]);
-  startWorker(await getDb(), getSource());
+  const [{ getDb }, { getSource }, { startWorker }, { getLive }] = await Promise.all([import("./server/db"), import("./server/sources"), import("./worker/loops"), import("./server/live")]);
+  const db = await getDb();
+  startWorker(db, getSource());
+  getLive(db, getSource());
   console.log("[worker] in-process");
 }
