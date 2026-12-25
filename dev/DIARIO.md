@@ -2,12 +2,6 @@
 
 ## In attesa del sì
 
-- 3.396 giochi in più nel catalogo (51.732 in tutto).
-- Nella scheda di ogni gioco: i suoi pass confrontati con quelli dei giochi simili (sotto, dentro o sopra il prezzo solito) e i tipi di pass che i simili vendono e lui no.
-- Stime revenue più accurate: i quasi 500 giochi in Top Earning prendono la cifra dalla posizione vera in classifica e dai guadagni dei creator pubblicati da Roblox. I primi salgono di circa il doppio, i giochi con tanti giocatori ma fuori classifica scendono.
-- Picco massimo di ogni gioco: 132 record storici con data e fonte, per tutti gli altri il massimo letto da Undertick con il giorno. Colonna Peak in Games, in Compare e nel CSV.
-- Scheda di ogni gioco: accanto a 24h, 7d e gli altri periodi ci sono Live, 5m, 15m, 30m e 1h. La linea avanza da sola, con il pallino verde che pulsa.
-
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
@@ -34,6 +28,7 @@
 
 ## Pubblicate
 
+- 0.8.0: grafico Live, 5m, 15m, 30m e 1h nella scheda di ogni gioco; stime revenue dalla posizione vera in Top Earning; picco massimo di ogni gioco con data e fonte (scheda, Games, Compare, CSV); pass confrontati con quelli dei giochi simili e tipi che mancano; 3.396 giochi in più (51.732 in tutto).
 - 0.7.0: pagina Pass prices con i prezzi dei game pass per genere e per tipo; 3.836 giochi in più (48.336 in tutto); testi tagliati corretti sul telefono; "Over 1,000 online" apre tutti i giochi sopra 1.000 giocatori; lista per variazione più chiara quando manca lo storico.
 - 0.6.0: temi di tendenza nella pagina Trending, con voto e percentuale di successo.
 - 0.5.0: pagina Trending con punteggio di successo da 0 a 100 e percentuale di giochi nuovi riusciti per genere; 171 giochi che mancavano nel catalogo.
