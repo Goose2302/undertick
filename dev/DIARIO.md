@@ -2,6 +2,8 @@
 
 ## In attesa del sì
 
+- 3.396 giochi in più nel catalogo (51.732 in tutto).
+
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
