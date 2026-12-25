@@ -56,6 +56,8 @@ describe("letture live nel database", () => {
     const n = async (id: number) => (await db.query<{ playing: number }>("SELECT playing FROM samples WHERE universe_id=$1 ORDER BY ts", [id])).map((r) => r.playing);
     expect(await n(1)).toEqual([400, 500, 650]); expect(await n(2)).toEqual([9000]);
     expect((await db.query("SELECT playing, peak_all FROM universe_stats WHERE universe_id=1"))[0]).toEqual({ playing: 650, peak_all: 650 });
+    const peakAt = async () => (await db.query<{ peak_at: string }>("SELECT peak_at FROM universe_stats WHERE universe_id=1"))[0]!.peak_at;
+    expect(new Date(await peakAt()).getTime()).toBe(at + 5000); // il record porta il momento della lettura live che lo ha fatto
     expect(messages.map((m) => JSON.parse(m).rows)).toEqual([[[1, 500]], [[1, 650]]]);
     await hub.step(new Date(at + 40_000)); expect(calls.length).toBe(3); // pagina chiusa: nessuna richiesta
   });

@@ -83,7 +83,8 @@ export class LiveHub {
          FROM jsonb_to_recordset($1::jsonb) AS r(id bigint, playing int, visits bigint) ON CONFLICT DO NOTHING`, [json, ts]);
       // Solo per i giochi già letti almeno una volta: la prima lettura completa spetta alla raccolta.
       await q.query(
-        `UPDATE universe_stats s SET playing=r.playing, visits=r.visits, last_sync_at=$2::timestamptz, peak_all=GREATEST(COALESCE(s.peak_all,0), r.playing)
+        `UPDATE universe_stats s SET playing=r.playing, visits=r.visits, last_sync_at=$2::timestamptz, peak_all=GREATEST(COALESCE(s.peak_all,0), r.playing),
+           peak_at=CASE WHEN r.playing > COALESCE(s.peak_all,0) THEN $2::timestamptz ELSE s.peak_at END
          FROM jsonb_to_recordset($1::jsonb) AS r(id bigint, playing int, visits bigint) WHERE s.universe_id=r.id AND s.first_sample_at IS NOT NULL`, [json, ts]);
     });
     await this.db.publish(JSON.stringify({ type: "ticks", at: at.getTime(), rows: rows.map((r) => [r.id, r.playing]) } satisfies LiveMessage));
