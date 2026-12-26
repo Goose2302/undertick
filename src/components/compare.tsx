@@ -8,11 +8,12 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtAge, fmtCompact, fmtInt, fmtPct, fmtUsd } from "@/lib/format";
+import { playersBefore } from "@/lib/past";
 import { sound } from "@/lib/sound";
 import { TIMEFRAMES, type ExplorerRow, type Series, type Timeframe } from "@/lib/types";
 import { GameIcon, LoadError } from "./bits";
 import { Tilt } from "./fx";
-import { COLORS, GamePicker } from "./game";
+import { COLORS, GamePicker, PastSources } from "./game";
 
 const Plot = dynamic(() => import("./plot").then((m) => m.Plot), { ssr: false, loading: () => <div className="h-[320px]" /> });
 const age = (iso: string | null) => (iso ? (Date.now() - Date.parse(iso)) / 86_400_000 : null);
@@ -36,7 +37,10 @@ export function Compare() {
   const top = useQuery({ queryKey: ["home"], queryFn: () => api<{ top: ExplorerRow[] }>("/api/home"), enabled: start });
   const hist = useQueries({ queries: ids.map((id) => ({ queryKey: ["series", id, tf], queryFn: () => api<Series>(`/api/games/${id}/series?tf=${tf}`), refetchInterval: 60_000, placeholderData: keepPreviousData })) });
   const stamp = hist.map((h) => h.dataUpdatedAt).join() + key;
-  const lines = useMemo(() => ids.map((id, i) => ({ key: String(id), name: hist[i]?.data?.name ?? String(id), color: COLORS[i]!, data: (hist[i]?.data?.points ?? []).map((p) => [p.t * 1000, Math.round(p.avg)] as [number, number]) })), [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lines = useMemo(() => ids.map((id, i) => {
+    const h = hist[i]?.data, data = (h?.points ?? []).map((p) => [p.t * 1000, Math.round(p.avg)] as [number, number]);
+    return { key: String(id), name: h?.name ?? String(id), color: COLORS[i]!, data, before: h && playersBefore(h.pastPlayers, data[0]) };
+  }), [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = <GamePicker up={false} exclude={ids} onPick={(g) => { sound.play("star"); go(unknown ? [g.id] : [...ids, g.id]); }} />;
   return (
     <main className="space-y-5 px-4 py-6 lg:px-7">
@@ -53,7 +57,8 @@ export function Compare() {
               {!NO_BAR.has(label) && <span aria-hidden="true" className="mt-1.5 block h-1.5 rounded bg-raise"><motion.span className="block h-full rounded" style={{ background: COLORS[ids.indexOf(g.id)] }} initial={{ width: 0 }} animate={{ width: `${vs[i] === null ? 0 : (Math.abs(vs[i]!) / max) * 100}%` }} transition={{ duration: 0.8, delay: 0.1 + row * 0.04, ease: [0.2, 0.8, 0.3, 1] }} /></span>}</span>)];
           })}</div></div>
         <section className="panel p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-[16px] font-semibold">Players over time</h2><div className="seg max-w-full overflow-x-auto" role="group" aria-label="Period">{TIMEFRAMES.map((t, i) => <button key={t} type="button" aria-pressed={tf === t} onClick={() => { sound.play("step", i); setTf(t); }}>{t === "ALL" ? "All" : t}</button>)}</div></div>
-          {lines.some((l) => l.data.length > 1) ? <Plot lines={lines} height={320} live={tf === "24h"} dayScale={(hist[0]?.data?.bucketSec ?? 0) >= 86_400} label={`Players over ${tf} for ${lines.map((l) => l.name).join(", ")}`} /> : <p className="grid h-[320px] place-items-center text-soft">The curves need at least two readings.</p>}</section>
+          {lines.some((l) => l.data.length > 1 || l.before) ? <Plot lines={lines} height={320} live={tf === "24h"} dayScale={(hist[0]?.data?.bucketSec ?? 0) >= 86_400} label={`Players over ${tf} for ${lines.map((l) => l.name).join(", ")}`} /> : <p className="grid h-[320px] place-items-center text-soft">The curves need at least two readings.</p>}
+          {lines.some((l) => l.before) && <p className="mt-3 text-[13px] text-soft">Dots joined by a dotted line are single readings made by others before Undertick, diamonds are the highest peaks reported.<PastSources of={hist.flatMap((h) => h.data?.pastPlayers ?? [])} /></p>}</section>
       </>}
     </main>
   );

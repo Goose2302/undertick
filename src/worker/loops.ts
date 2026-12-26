@@ -2,6 +2,7 @@ import type { Db } from "../server/db.ts";
 import type { CatalogSource } from "../server/sources/types.ts";
 import { claimDue, enqueueFound, fillEarned, ingestBatch, saveStores } from "../server/ingest/ingest.ts";
 import { nextItems, readItems } from "../server/ingest/items.ts";
+import { importPast } from "../server/ingest/past.ts";
 import { importPeaks } from "../server/ingest/peaks.ts";
 import { extraFile, importSeed, saveCharts } from "../server/ingest/seed.ts";
 
@@ -149,7 +150,7 @@ export function startWorker(db: Db, source: CatalogSource): () => Promise<void> 
       const more = await importSeed(db, extraFile(), () => stop.signal.aborted, "extra");
       if (more) console.log(`[worker] giochi aggiunti dopo: ${more}`);
       // Solo a catalogo completo: un gioco messo in coda da qui non verrebbe più importato con il suo storico.
-      if (!stop.signal.aborted) await importPeaks(db);
+      if (!stop.signal.aborted) { await importPeaks(db); await importPast(db); }
       await fillEarned(db, () => stop.signal.aborted);
     } catch (e) { console.error("[worker] catalogo di partenza non importato:", msg(e)); }
     await Promise.all([

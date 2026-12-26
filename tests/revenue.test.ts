@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageInDays, basket, CREATOR_PAYOUT_DAY, earnedSinceRelease, earningAtRank, estimateDailyRevenue, formatFactor, medianPrice, purchaseRate, underCap, visitsFromPlayers } from "@/lib/revenue";
+import { ageInDays, averageDay, basket, CREATOR_PAYOUT_DAY, earnedSinceRelease, earningAtRank, estimateDailyRevenue, formatFactor, medianPrice, purchaseRate, underCap, visitsFromPlayers } from "@/lib/revenue";
 const base = { visitsDay: 100_000, passMedian: 199, genre: "RPG", sub: null };
 describe("stima della revenue", () => {
   it("applica la formula dichiarata", () => {
@@ -63,6 +63,15 @@ describe("guadagno dall'uscita", () => {
     expect(earnedSinceRelease({ ...game, visits: 5_000_000 })!.recent.visits).toBe(5_000_000);
     expect(earnedSinceRelease({ ...game, ageDays: 10 })!.recent).toMatchObject({ days: 10, visits: 10_000_000 });
     expect(earnedSinceRelease({ ...game, visits: 0 })).toMatchObject({ low: 0, mid: 0, high: 0 });
+  });
+  it("fa la media nel tempo: un salto di un giorno pesa poco, uno che dura arriva fino in fondo", () => {
+    let a = averageDay(null, 100, 0); expect(a).toEqual({ usd: 100, days: 7 });
+    expect(averageDay(a, 200, 0)).toEqual({ usd: 200, days: 7 }); expect(averageDay({ usd: 100, days: 8 }, 200, 0)).toEqual({ usd: 100, days: 8 }); a = averageDay(a, 200, 1); expect(a.usd).toBeCloseTo(112.5, 6);
+    expect(averageDay({ usd: 100, days: 7 }, 200, 60).usd).toBe(150); // Undertick chiuso per mesi: la lettura vale 7 giorni
+    let fine = averageDay(null, 100, 0); for (let i = 0; i < 288; i++) fine = averageDay(fine, 200, 1 / 288);
+    expect(fine.usd).toBeCloseTo(112.5, 6); // leggere più spesso non cambia il peso
+    for (let i = 0; i < 400; i++) a = averageDay(a, 200, 1);
+    expect(a.days).toBe(90); expect(a.usd).toBeGreaterThan(198);
   });
   it("un gioco oggi vuoto conserva quello che ha guadagnato, senza visite lette non si stima", () => {
     expect(earnedSinceRelease({ ...game, visitsDay: 0, day: 0 })!.mid).toBeCloseTo(usual * 1e9, 3);
