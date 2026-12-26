@@ -31,7 +31,8 @@ export interface ExplorerRow {
 }
 export interface ExplorerPage { rows: ExplorerRow[]; total: number; nextOffset: number | null }
 
-export interface Point { t: number; avg: number; max: number; visits: number | null }
+/** `average`: le letture prima mancavano, quindi `visits` è la media di quel periodo e non il conto di questo intervallo. */
+export interface Point { t: number; avg: number; max: number; visits: number | null; average: boolean }
 export interface GameEvent { t: number; kind: "update" | "breakout" | "rename"; payload: Record<string, unknown> }
 export interface Series { id: number; name: string; tf: Timeframe; bucketSec: number; points: Point[]; events: GameEvent[]; requestedFrom: number | null; historyFrom: number | null;
   /** Prima di Undertick: letture singole di giocatori e visite medie fra due totali. Vuoti su 24h. */

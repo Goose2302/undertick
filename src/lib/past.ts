@@ -25,6 +25,21 @@ export function pastVisits(totals: VisitTotal[], from: number): PastVisits[] {
   return out;
 }
 
+/**
+ * Visite per ogni intervallo del grafico, dai totali letti. `seen` è l'ora dell'ultima lettura nell'intervallo.
+ * Se fra due letture passa più di un intervallo (Undertick chiuso, gioco letto di rado) le visite sono di tutto quel tempo:
+ * si mostra la media per intervallo, non la somma, che sembrerebbe un picco. `average` segna questi punti.
+ */
+export function visitsPerBucket(rows: { seen: number; total: number | null }[], bucketSec: number): { visits: number | null; average: boolean }[] {
+  let prev: { seen: number; total: number } | null = null;
+  return rows.map(({ seen, total }) => {
+    if (total === null) return { visits: null, average: false };
+    const from = prev, passed = from ? seen - from.seen : 0;
+    prev = { seen, total };
+    return from ? { visits: Math.max(0, total - from.total) * Math.min(1, bucketSec / Math.max(passed, 1)), average: passed > bucketSec * 1.5 } : { visits: null, average: false };
+  });
+}
+
 /** Come il grafico disegna il passato: letture unite da un tratteggio, record come punti isolati, medie come tratti piatti. */
 export interface Before { dots: [ms: number, value: number][]; records: [ms: number, value: number][]; steps: [ms: number, value: number | null][] }
 export const playersBefore = (past: PastPlayers[], next?: [ms: number, value: number]): Before | undefined => {
