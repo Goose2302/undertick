@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basket, CREATOR_PAYOUT_DAY, earningAtRank, estimateDailyRevenue, formatFactor, medianPrice, purchaseRate, underCap, visitsFromPlayers } from "@/lib/revenue";
+import { ageInDays, basket, CREATOR_PAYOUT_DAY, earnedSinceRelease, earningAtRank, estimateDailyRevenue, formatFactor, medianPrice, purchaseRate, underCap, visitsFromPlayers } from "@/lib/revenue";
 const base = { visitsDay: 100_000, passMedian: 199, genre: "RPG", sub: null };
 describe("stima della revenue", () => {
   it("applica la formula dichiarata", () => {
@@ -44,5 +44,29 @@ describe("acquisti stimati", () => {
   });
   it("non inventa nulla senza giocatori o senza stima", () => {
     expect(purchaseRate(estimateDailyRevenue(base), 199, 0)).toBeNull(); expect(purchaseRate(null, 199, 10)).toBeNull();
+  });
+});
+
+describe("guadagno dall'uscita", () => {
+  const usual = estimateDailyRevenue({ ...base, visitsDay: 1 })!.mid;
+  const game = { ...base, visits: 1_000_000_000, visitsDay: 1_000_000, ageDays: 2000, day: usual * 1_000_000, ranked: false };
+  it("per un gioco fuori classifica è la formula applicata a tutte le visite", () => {
+    const e = earnedSinceRelease(game)!, plain = estimateDailyRevenue({ ...base, visitsDay: game.visits })!;
+    for (const k of ["low", "mid", "high"] as const) expect(e[k] / plain[k]).toBeCloseTo(1, 9);
+  });
+  it("in classifica conta la cifra della posizione per 12 mesi e una via di mezzo per il resto", () => {
+    const e = earnedSinceRelease({ ...game, day: usual * 1_000_000 * 9, ranked: true })!;
+    expect(e.recent.usd / (usual * 9 * 365e6)).toBeCloseTo(1, 9); expect(e.before.usd / (usual * 3 * 635e6)).toBeCloseTo(1, 9);
+    expect(e.low).toBeLessThan(e.mid / 2); expect(e.high).toBeGreaterThan(e.mid * 2);
+  });
+  it("non conta mai più visite di quelle vere, né giorni prima dell'uscita", () => {
+    expect(earnedSinceRelease({ ...game, visits: 5_000_000 })!.recent.visits).toBe(5_000_000);
+    expect(earnedSinceRelease({ ...game, ageDays: 10 })!.recent).toMatchObject({ days: 10, visits: 10_000_000 });
+    expect(earnedSinceRelease({ ...game, visits: 0 })).toMatchObject({ low: 0, mid: 0, high: 0 });
+  });
+  it("un gioco oggi vuoto conserva quello che ha guadagnato, senza visite lette non si stima", () => {
+    expect(earnedSinceRelease({ ...game, visitsDay: 0, day: 0 })!.mid).toBeCloseTo(usual * 1e9, 3);
+    expect(earnedSinceRelease({ ...game, visits: null })).toBeNull(); expect(earnedSinceRelease({ ...game, day: null })).toBeNull();
+    expect(ageInDays(null)).toBeNull();
   });
 });

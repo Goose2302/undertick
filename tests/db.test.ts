@@ -5,7 +5,7 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/server/db";
-import { claimDue, enqueueFound, enqueueUniverses, ingestBatch, saveStores } from "@/server/ingest/ingest";
+import { claimDue, enqueueFound, enqueueUniverses, fillEarned, ingestBatch, saveStores } from "@/server/ingest/ingest";
 import { nextItems, saveItems } from "@/server/ingest/items";
 import { importPast } from "@/server/ingest/past";
 import { importPeaks } from "@/server/ingest/peaks";
@@ -46,6 +46,17 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     const s = (await series(db, 1, "7d"))!;
     expect(s.points.length).toBeGreaterThanOrEqual(30); expect(s.points.at(-2)!.visits).toBe(10);
     for (const c of s.points) expect(c.avg).toBeLessThanOrEqual(c.max);
+  });
+  it("stima il totale dall'uscita e lo riempie per chi aggiorna, giochi vuoti compresi", async () => {
+    const earned = async () => (await explorer(db, P({ sort: "earned" }))).rows.map((x) => [x.id, x.earned!.mid] as const);
+    const before = await earned();
+    expect(before.every(([, v]) => v > 0)).toBe(true); expect(before.map(([, v]) => v)).toEqual(before.map(([, v]) => v).sort((a, b) => b - a));
+    expect(before[0]![0]).toBe(1); // 5.000 visite contro 1.000
+    const pace = new Map((await explorer(db, P())).rows.map((x) => [x.id, x.earned!.pace]));
+    expect(pace.get(1)).toBeCloseTo(240, 0); expect(pace.get(3)).toBeGreaterThan(0); // misurato su 30 ore, oppure dedotto dai giocatori
+    await db.query("UPDATE universe_stats SET earned_low=NULL, earned_mid=NULL, earned_high=NULL");
+    expect((await explorer(db, P())).rows[0]!.earned).toBeNull();
+    expect(await fillEarned(db)).toBe(4); expect(new Map(await earned()).get(2)).toBeCloseTo(new Map(before).get(2)!, 6); expect(await fillEarned(db)).toBe(0);
   });
   it("filtra per fascia, incluso 0 CCU, e cerca senza farsi ingannare dai jolly", async () => {
     const ids = async (o: object) => (await explorer(db, P(o))).rows.map((x) => x.id);

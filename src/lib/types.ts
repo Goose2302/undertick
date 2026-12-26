@@ -10,7 +10,7 @@ export const TIERS = ["zero", "low", "mid", "high"] as const;
 export type Tier = (typeof TIERS)[number];
 
 export type Activity = "live" | "zero" | "dormant" | "dead" | "unknown";
-export type SortKey = "playing" | "delta" | "visits" | "vday" | "revenue" | "rating" | "age" | "updated" | "name" | "peak";
+export type SortKey = "playing" | "delta" | "visits" | "vday" | "revenue" | "rating" | "age" | "updated" | "name" | "peak" | "earned";
 
 /** Un picco pubblicato da altri. Con since e until diversi si conosce solo il periodo, con atLeast solo la cifra minima. */
 export interface PeakRecord { players: number; atLeast: boolean; since: string; until: string; source: string; url: string }
@@ -25,6 +25,7 @@ export interface ExplorerRow {
   /** deltaFrom è valorizzato quando il confronto parte da meno di un giorno fa. */
   delta: number | null; deltaFrom: string | null; activity: Activity;
   rev: { low: number; mid: number; high: number; basis: Basis; factor: number | null } | null; // USD al giorno
+  earned: { low: number; mid: number; high: number; pace: number | null } | null; // USD dall'uscita, e le visite al giorno usate per il conto
   passMedian: number | null;
   spark: (number | null)[];
 }

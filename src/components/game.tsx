@@ -8,7 +8,7 @@ import { api } from "@/lib/api-client";
 import { fmtAge, fmtAgo, fmtCompact, fmtDate, fmtInt, fmtPeriod, fmtRate, fmtUsd } from "@/lib/format";
 import { playersBefore, visitsBefore } from "@/lib/past";
 import { useLive } from "@/lib/live-store";
-import { basket, BASIS_LABEL, CONVERSION, CREATOR_PAYOUT_DAY, DEFAULT_BASKET, DEV_SHARE, DEVEX_RATE, earningAtRank, formatFactor } from "@/lib/revenue";
+import { ageInDays, basket, BASIS_LABEL, CONVERSION, CREATOR_PAYOUT_DAY, DEFAULT_BASKET, DEV_SHARE, DEVEX_RATE, earnedSinceRelease, earningAtRank, formatFactor, RECENT_DAYS } from "@/lib/revenue";
 import { sound } from "@/lib/sound";
 import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type GameDetail, type Series, type Timeframe } from "@/lib/types";
 import { Backdrop, StarButton, Tilt } from "./fx";
@@ -171,6 +171,7 @@ export function GamePicker({ exclude, onPick, up = true }: { up?: boolean; exclu
 function RevenuePanel({ g, place, hasStore, earning }: { g: ExplorerRow; place: GameDetail["place"]; hasStore: boolean; earning: number | null }) {
   const [month, setMonth] = useState(false), k = month ? 30 : 1, r = g.rev;
   const ranked = earning !== null && r !== null && r.factor !== null;
+  const all = r && earnedSinceRelease({ ...g, visitsDay: g.earned?.pace ?? g.visitsDay, ageDays: ageInDays(g.createdAt), day: r.mid, ranked }), young = !!all && all.recent.days < RECENT_DAYS;
   const factor = formatFactor(g.genre, g.sub), pc = (v: number) => `${(v * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
   const row = (label: string, value: string, note: string) => <tr key={label}><td className="!pl-0">{label}</td><td className="num whitespace-nowrap text-right font-medium">{value}</td><td className="hidden !pr-0 text-soft sm:table-cell">{note}</td></tr>;
   return (
@@ -196,6 +197,16 @@ function RevenuePanel({ g, place, hasStore, earning }: { g: ExplorerRow; place: 
             {r.factor !== null && r.factor < 0.98 && row("Real earning order", `×${r.factor.toLocaleString("en-US", { maximumFractionDigits: 2 })}`, "not on Top Earning, so it earns less than the last game there")}
           </>}
         </tbody></table>
+        {all && <div className="mt-6 border-t border-line pt-5">
+          <h3 className="text-[16px] font-semibold">All earned{g.createdAt ? ` since ${fmtDate(g.createdAt)}` : ""}</h3>
+          <p className="num mt-3 text-[34px] font-semibold leading-none tracking-tight">{fmtUsd(all.mid)}</p>
+          <p className="num mt-2 text-soft">estimate, between {fmtUsd(all.low)} and {fmtUsd(all.high)}, for {fmtCompact(g.visits)} visits since release.</p>
+          <table className="data mt-4"><caption className="pb-2 text-left font-medium">How we get there</caption><tbody>
+            {row(young ? "Since release" : "Last 12 months", fmtUsd(all.recent.usd), `${fmtCompact(all.recent.visits)} visits, at what a visit earns today`)}
+            {all.before.visits >= 1 && row(young ? "Busier days before" : "Before that", fmtUsd(all.before.usd), `${fmtCompact(all.before.visits)} visits, ${r.factor === null ? "at the usual rate for this kind of game" : "halfway between today's rate and the usual one for this kind of game"}`)}
+          </tbody></table>
+          <p className="mt-3 text-[13px] text-soft">The visits are real, counted by Roblox since release. What a visit earned in the past is not published, so an old game may have made quite a bit more or less.</p>
+        </div>}
         <p className="mt-3 text-[13px] text-soft">{ranked ? "Roblox publishes the order of the top games and the average income of its top creators, not the income of each game." : <>The calculation is the one <a className="underline" href="https://rotrack.io/methodology" target="_blank" rel="noreferrer">RoTrack describes</a>.</>} Ads shown before joining are not included, Roblox has not published what they pay. Only the creator sees the real income: if this game is yours, connect it in <Link className="underline" href="/my-games">My Games</Link>.</p>
       </>}
     </section>

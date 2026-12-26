@@ -1,6 +1,6 @@
 {
   "name": "undertick",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "undertick": { "updates": "https://raw.githubusercontent.com/Goose2302/undertick/main/latest.json" },
   "private": true,
   "type": "module",
