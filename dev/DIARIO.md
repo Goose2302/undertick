@@ -2,8 +2,6 @@
 
 ## In attesa del sì
 
-- All earned: quanto ha guadagnato ogni gioco dall'uscita, stimato dalle visite vere, nella scheda, in Games (anche come ordine), in Compare e nel CSV.
-
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
@@ -30,6 +28,7 @@
 
 ## Pubblicate
 
+- 0.9.0: All earned, quanto ha guadagnato ogni gioco dall'uscita, stimato dalle visite vere (scheda, Games anche come ordine, Compare, CSV); 3.143 giochi in più (54.875 in tutto).
 - 0.8.2: sicurezza, un sito esterno non può più far passare le sue richieste per quelle di Undertick aperto sul PC (non dava accesso alle chiavi, solo ad aggiungere giochi).
 - 0.8.1: Games sul telefono con nomi leggibili e la colonna scelta per l'ordine sempre visibile; ordine per voto che conta anche quanti sono i voti; ricerca da link Roblox; Invio in Compare, date dei grafici brevi e "1 player" corretti.
 - 0.8.0: grafico Live, 5m, 15m, 30m e 1h nella scheda di ogni gioco; stime revenue dalla posizione vera in Top Earning; picco massimo di ogni gioco con data e fonte (scheda, Games, Compare, CSV); pass confrontati con quelli dei giochi simili e tipi che mancano; 3.396 giochi in più (51.732 in tutto).
