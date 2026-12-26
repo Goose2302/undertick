@@ -86,18 +86,21 @@ function Facts({ g, place }: { g: ExplorerRow; place: GameDetail["place"] }) {
   return <dl className="panel grid grid-cols-2 gap-px overflow-hidden !bg-line md:grid-cols-3 xl:grid-cols-6">{cells.map(([k, v, n]) => <div key={k} className="bg-panel p-4"><dt className="text-[13px] text-soft">{k}</dt><dd className="mt-1 text-[21px] font-semibold leading-tight tracking-tight">{v}</dd><dd className="num mt-0.5 text-[13px] text-soft">{n}</dd></div>)}</dl>;
 }
 
+/** Un gioco piccolo può fare meno di una visita per intervallo. */
+const fmtVisits = (v: number) => (v < 10 ? fmtRate(v) : fmtInt(v));
+
 function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; others: Other[]; toggle: (g: ExplorerRow | Other) => void; metric: Metric; setMetric: (m: Metric) => void }) {
   const [tf, setTf] = useState<Timeframe>("24h"), [table, setTable] = useState(false), [near, setNear] = useState<LiveSpan | null>("live");
   // Le viste live mostrano solo i giocatori di questo gioco: con un confronto o un'altra misura si torna al periodo scelto.
   const live = metric === "avg" && !others.length ? near : null;
   const rate = rateOf(g)?.mid ?? null, all: Other[] = [{ id: g.id, name: g.name, slot: 0, rate }, ...others];
-  const sales = metric === "sales", num = sales ? fmtRate : fmtInt;
+  const sales = metric === "sales", num = sales ? fmtRate : metric === "visits" ? fmtVisits : fmtInt;
   const qs = useQueries({ queries: all.map((x) => ({ queryKey: ["series", x.id, tf], queryFn: () => api<Series>(`/api/games/${x.id}/series?tf=${tf}`), refetchInterval: 60_000, placeholderData: keepPreviousData })) });
   const stamp = qs.map((q) => q.dataUpdatedAt).join() + metric + all.map((o) => `${o.id}:${o.rate}`).join();
   const lines = useMemo(() => all.map((x, i) => {
     const h = qs[i]?.data, data = (h?.points ?? []).flatMap((p) => {
       const v = metric === "sales" ? (x.rate === null ? null : p.avg * x.rate) : p[metric];
-      return v === null ? [] : [[p.t * 1000, metric === "sales" ? v : Math.round(v)] as [number, number]];
+      return v === null ? [] : [[p.t * 1000, metric === "sales" || (metric === "visits" && v < 10) ? v : Math.round(v)] as [number, number]];
     });
     // Le vendite seguono la stima di oggi: sul passato non direbbero niente di vero.
     const before = !h || metric === "sales" ? undefined : metric === "avg" ? playersBefore(h.pastPlayers, data[0]) : visitsBefore(h.pastVisits, h.bucketSec);
@@ -131,7 +134,8 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
       </div>
       {sales && <p className="mt-3 text-[13px] text-soft">This is an estimate: today's revenue estimate divided by a typical purchase of {fmtInt(basket(g.passMedian))} Robux, following the players online. Roblox does not publish sales of other people's games. If this game is yours, connect it in <Link className="underline" href="/my-games">My Games</Link> to see the real ones here.</p>}
       {short && !live && <p className="mt-3 text-[13px] text-soft">Undertick's readings for this game start on {fmtDate(s!.historyFrom! * 1000)}. <PastNote s={s!} metric={metric} /></p>}
-      {table && !live && s && <div className="mt-3 max-h-72 overflow-auto"><table className="data num"><thead><tr><th className="text-left">When</th><th className="text-right">Average players</th><th className="text-right">High</th><th className="text-right">Visits</th>{sales && <th className="text-right">Est. purchases per hour</th>}</tr></thead><tbody>{[...(s?.points ?? [])].reverse().map((p) => <tr key={p.t}><td>{new Date(p.t * 1000).toLocaleString("en-US", dayScale ? { dateStyle: "medium" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</td><td className="text-right">{fmtInt(p.avg)}</td><td className="text-right">{fmtInt(p.max)}</td><td className="text-right">{fmtInt(p.visits)}</td>{sales && <td className="text-right">{rate === null ? "–" : fmtRate(p.avg * rate)}</td>}</tr>)}
+      {metric === "visits" && s?.points.some((p) => p.average) && <p className="mt-3 text-[13px] text-soft">When some time passes between two readings, for example with Undertick closed, the next point is the average for that time, not all of its visits together.</p>}
+      {table && !live && s && <div className="mt-3 max-h-72 overflow-auto"><table className="data num"><thead><tr><th className="text-left">When</th><th className="text-right">Average players</th><th className="text-right">High</th><th className="text-right">Visits</th>{sales && <th className="text-right">Est. purchases per hour</th>}</tr></thead><tbody>{[...(s?.points ?? [])].reverse().map((p) => <tr key={p.t}><td>{new Date(p.t * 1000).toLocaleString("en-US", dayScale ? { dateStyle: "medium" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</td><td className="text-right">{fmtInt(p.avg)}</td><td className="text-right">{fmtInt(p.max)}</td><td className="text-right">{p.visits === null ? "–" : fmtVisits(p.visits)}{p.average && " on average"}</td>{sales && <td className="text-right">{rate === null ? "–" : fmtRate(p.avg * rate)}</td>}</tr>)}
         {metric === "avg" && [...s!.pastPlayers].reverse().map((p) => <tr key={`${p.t}${p.record}`}><td>{fmtDate(p.t * 1000)}, {p.source}</td><td className="text-right">{p.record ? "–" : fmtInt(p.players)}</td><td className="text-right">{p.record ? fmtInt(p.players) : "–"}</td><td className="text-right">–</td></tr>)}
         {metric === "visits" && [...s!.pastVisits].reverse().map((p) => <tr key={p.from}><td>{fmtDate(p.from * 1000)} to {fmtDate(p.to * 1000)}</td><td className="text-right">–</td><td className="text-right">–</td><td className="text-right">{fmtInt((p.perDay * s!.bucketSec) / 86_400)} on average</td></tr>)}</tbody></table></div>}
     </section>

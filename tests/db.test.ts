@@ -195,6 +195,17 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(after.earned!.mid / before.earned!.mid).toBeGreaterThan(0.9); expect(after.earned!.mid).toBeLessThan(before.earned!.mid);
     await rank([3]); await db.query("DELETE FROM universes WHERE universe_id IN (901,902,903)");
   });
+  it("dopo giorni a computer spento il grafico delle visite mostra la media e non un picco", async () => {
+    const start = Math.floor(now / DAY) * DAY - 6 * DAY; // mezzanotte UTC, così i giorni non dipendono dall'ora della prova
+    await enqueueUniverses(db, [910], "manual");
+    for (const h of [0, 12, 23, 47, 143]) await ingestBatch(db, [910], [snap(910, 500, { visits: 1_000_000 + h * 1000 })], new Date(start + h * HOUR)); // 1.000 visite l'ora, 3 giorni mancanti
+    for (const tf of ["6m", "ALL"] as const) {
+      const p = (await series(db, 910, tf))!.points;
+      expect(p.map((x) => x.average)).toEqual([false, false, true]);
+      expect(p[1]!.visits).toBeCloseTo(24_000, 0); expect(p[2]!.visits).toBeCloseTo(24_000, 0);
+    }
+    await db.query("DELETE FROM universes WHERE universe_id=910");
+  });
   it("tiene il picco più alto con la sua ora e lo distingue da quello pubblicato da altri", async () => {
     const get = async (id: number) => (await gameDetail(db, id, "24h"))!.game;
     const t = new Date(now + 60_000), later = new Date(now + 120_000);

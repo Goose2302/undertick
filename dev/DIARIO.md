@@ -2,6 +2,8 @@
 
 ## In attesa del sì
 
+- Grafico Visits: dopo giorni con Undertick chiuso non compare più un falso picco, il punto mostra la media di quei giorni.
+
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.

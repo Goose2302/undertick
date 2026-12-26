@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fmtCompact, fmtPct, fmtPeriod, fmtUsd } from "@/lib/format";
 import { peaksFile, peaksSchema } from "@/server/ingest/peaks";
 import { gunzipSync } from "node:zlib";
-import { pastVisits } from "@/lib/past";
+import { pastVisits, visitsPerBucket } from "@/lib/past";
 import { pastFile, pastGame, pastHead } from "@/server/ingest/past";
 import { treemap } from "@/lib/treemap";
 describe("formati", () => {
@@ -48,5 +48,15 @@ describe("mappa", () => {
     t.forEach((r, i) => { expect(r.w * r.h).toBeCloseTo((v[i]! / tot) * 320_000, 3); expect(r.x + r.w).toBeLessThanOrEqual(800.001); expect(r.y + r.h).toBeLessThanOrEqual(400.001); });
     for (let a = 0; a < t.length; a++) for (let b = a + 1; b < t.length; b++) { const p = t[a]!, q = t[b]!; expect(Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x) > 1e-6 && Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) > 1e-6).toBe(false); }
     expect(treemap([], 10, 10)).toEqual([]);
+  });
+});
+
+describe("visite per intervallo", () => {
+  const D = 86_400, of = (rows: [number, number | null][]) => visitsPerBucket(rows.map(([d, total]) => ({ seen: d * D, total })), D);
+  it("con letture regolari conta le visite vere", () => expect(of([[1, 100], [2, 160], [3, 200]])).toEqual([{ visits: null, average: false }, { visits: 60, average: false }, { visits: 40, average: false }]));
+  it("dopo giorni senza letture dà la media, non la somma", () => expect(of([[1, 0], [5, 400], [6, 510]]).map((p) => [p.visits, p.average])).toEqual([[null, false], [100, true], [110, false]]));
+  it("non gonfia un intervallo appena iniziato e non scende sotto zero", () => {
+    expect(of([[1, 0], [1.25, 30]])[1]).toEqual({ visits: 30, average: false }); expect(of([[1, 50], [2, 40]])[1]!.visits).toBe(0);
+    expect(of([[1, 10], [2, null], [3, 30]])[2]).toEqual({ visits: 10, average: true });
   });
 });

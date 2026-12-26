@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Db } from "./db.ts";
-import { pastVisits, type PastPlayers, type PastVisits } from "../lib/past.ts";
+import { pastVisits, visitsPerBucket, type PastPlayers, type PastVisits } from "../lib/past.ts";
 import { TF } from "../lib/timeframes.ts";
 import { placeFromLink } from "../lib/roblox-link.ts";
 import type { Basis } from "../lib/revenue.ts";
@@ -371,16 +371,15 @@ export async function series(db: Db, id: number, tf: Timeframe): Promise<Series 
   const bucketSec = tf === "ALL" && first !== null && now - first > 730 * 86_400 ? 7 * 86_400 : spec.bucketSec;
   const raw = spec.table === "samples";
   const t = raw ? "ts" : "bucket";
+  // Ora dell'ultima lettura: esatta sui campioni, altrimenti a metà dell'ultima ora letta. Oltre 120 giorni le ore non ci sono più e vale mezzogiorno.
+  const seen = raw ? "max(ts)" : spec.table === "ccu_1h" ? "max(bucket) + interval '30 minutes'"
+    : "max(COALESCE((SELECT max(h.bucket) + interval '30 minutes' FROM ccu_1h h WHERE h.universe_id=x.universe_id AND h.bucket >= x.bucket AND h.bucket < x.bucket + interval '1 day'), x.bucket + interval '12 hours'))";
   const agg = raw ? `max(playing) AS max, avg(playing)::float8 AS avg, max(visits) AS v` : `max(h) AS max, (sum(sum)/sum(n))::float8 AS avg, max(visits_last) AS v`;
-  const rows = await db.query<{ t: number; max: number; avg: number; v: number | null }>(
-    `SELECT extract(epoch FROM date_bin(make_interval(secs => $3::float8), ${t}, timestamptz '2001-01-01 00:00:00+00'))::float8 AS t, ${agg}
-     FROM ${spec.table} WHERE universe_id=$1 AND ${t} >= to_timestamp($2::float8) GROUP BY 1 ORDER BY 1`, [id, from, bucketSec]);
-  let prev: number | null = null;
-  const points: Point[] = rows.map((r) => {
-    const v = num(r.v), visits = v !== null && prev !== null ? Math.max(0, v - prev) : null;
-    if (v !== null) prev = v;
-    return { t: Number(r.t), avg: Number(r.avg), max: Number(r.max), visits };
-  });
+  const rows = await db.query<{ t: number; max: number; avg: number; v: number | null; seen: number }>(
+    `SELECT extract(epoch FROM date_bin(make_interval(secs => $3::float8), ${t}, timestamptz '2001-01-01 00:00:00+00'))::float8 AS t, extract(epoch FROM ${seen})::float8 AS seen, ${agg}
+     FROM ${spec.table} x WHERE universe_id=$1 AND ${t} >= to_timestamp($2::float8) GROUP BY 1 ORDER BY 1`, [id, from, bucketSec]);
+  const visits = visitsPerBucket(rows.map((r) => ({ seen: Number(r.seen), total: num(r.v) })), bucketSec);
+  const points: Point[] = rows.map((r, i) => ({ t: Number(r.t), avg: Number(r.avg), max: Number(r.max), ...visits[i]! }));
   const events = (await db.query<{ t: number; kind: GameEvent["kind"]; payload: Record<string, unknown> }>(
     `SELECT extract(epoch FROM ts)::float8 AS t, kind, payload FROM events WHERE universe_id=$1 AND ts >= to_timestamp($2::float8) ORDER BY ts DESC LIMIT 200`, [id, from])).reverse();
   const createdAt = head.created_at ? new Date(head.created_at).getTime() / 1000 : null;
