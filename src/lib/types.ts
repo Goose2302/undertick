@@ -3,6 +3,7 @@ import type { Basis } from "./revenue.ts";
 import type { Parts } from "./success.ts";
 import type { Stretch } from "./steady.ts";
 
+import type { PastPlayers, PastVisits } from "./past.ts";
 export const TIMEFRAMES = ["24h", "7d", "30d", "6m", "12m", "ALL"] as const;
 export type Timeframe = (typeof TIMEFRAMES)[number];
 export const TIERS = ["zero", "low", "mid", "high"] as const;
@@ -32,7 +33,9 @@ export interface ExplorerPage { rows: ExplorerRow[]; total: number; nextOffset: 
 
 export interface Point { t: number; avg: number; max: number; visits: number | null }
 export interface GameEvent { t: number; kind: "update" | "breakout" | "rename"; payload: Record<string, unknown> }
-export interface Series { id: number; name: string; tf: Timeframe; bucketSec: number; points: Point[]; events: GameEvent[]; requestedFrom: number | null; historyFrom: number | null }
+export interface Series { id: number; name: string; tf: Timeframe; bucketSec: number; points: Point[]; events: GameEvent[]; requestedFrom: number | null; historyFrom: number | null;
+  /** Prima di Undertick: letture singole di giocatori e visite medie fra due totali. Vuoti su 24h. */
+  pastPlayers: PastPlayers[]; pastVisits: PastVisits[] }
 
 /** Ultima ora per il grafico live. `now` è l'orologio del server, `readAt` l'ultima lettura riuscita. */
 export interface LiveLine { now: number; readAt: number | null; line: Stretch[] }

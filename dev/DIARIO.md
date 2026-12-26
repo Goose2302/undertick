@@ -2,8 +2,6 @@
 
 ## In attesa del sì
 
-- All earned più stabile: usa la media del guadagno al giorno nel tempo, non la posizione di oggi in Top Earning.
-
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
@@ -30,6 +28,7 @@
 
 ## Pubblicate
 
+- 0.10.0: dati di prima di Undertick nei grafici da 7 giorni ad All (visite medie dall'uscita, letture vecchie di giocatori e record, sempre con la fonte), anche in Compare; All earned più stabile, con la media del guadagno al giorno invece della posizione di oggi in Top Earning.
 - 0.9.0: All earned, quanto ha guadagnato ogni gioco dall'uscita, stimato dalle visite vere (scheda, Games anche come ordine, Compare, CSV); 3.143 giochi in più (54.875 in tutto).
 - 0.8.2: sicurezza, un sito esterno non può più far passare le sue richieste per quelle di Undertick aperto sul PC (non dava accesso alle chiavi, solo ad aggiungere giochi).
 - 0.8.1: Games sul telefono con nomi leggibili e la colonna scelta per l'ordine sempre visibile; ordine per voto che conta anche quanti sono i voti; ricerca da link Roblox; Invio in Compare, date dei grafici brevi e "1 player" corretti.

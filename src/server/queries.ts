@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Db } from "./db.ts";
+import { pastVisits, type PastPlayers, type PastVisits } from "../lib/past.ts";
 import { TF } from "../lib/timeframes.ts";
 import { placeFromLink } from "../lib/roblox-link.ts";
 import type { Basis } from "../lib/revenue.ts";
@@ -340,6 +341,24 @@ export async function gamesByIds(db: Db, ids: number[], tf: Timeframe): Promise<
   return out;
 }
 
+/** Quello che si sa di prima della nostra prima lettura. Un picco conta solo se la fonte dà il giorno preciso e la cifra esatta. */
+async function past(db: Db, id: number, from: number, createdAt: number | null): Promise<{ pastPlayers: PastPlayers[]; pastVisits: PastVisits[] }> {
+  const own = (await db.query<{ t: number | null; v: number | null }>(
+    `SELECT extract(epoch FROM s.first_sample_at)::float8 AS t, (SELECT visits_first FROM ccu_1d d WHERE d.universe_id=s.universe_id ORDER BY bucket LIMIT 1) AS v FROM universe_stats s WHERE s.universe_id=$1`, [id]))[0];
+  const end = own?.t ?? Date.now() / 1000, first = num(own?.v);
+  const old = (await db.query<{ t: number; playing: number | null; visits: number | null; source: string; url: string }>(
+    `SELECT extract(epoch FROM ts)::float8 AS t, playing, visits, source, url FROM past_readings WHERE universe_id=$1 AND ts < to_timestamp($2::float8) ORDER BY ts`, [id, end]))
+    .map((r) => ({ t: Number(r.t), players: num(r.playing), visits: num(r.visits), source: r.source, url: r.url }));
+  const peaks = await db.query<{ t: number; players: number; source: string; url: string }>(
+    `SELECT extract(epoch FROM since::timestamptz)::float8 AS t, players, source, url FROM known_peaks WHERE universe_id=$1 AND since=until AND NOT at_least AND since < to_timestamp($2::float8)`, [id, end]);
+  const players = [...old.flatMap(({ t, players, source, url }) => (players === null ? [] : [{ t, players, record: false, source, url }])),
+    ...peaks.map((k) => ({ t: Number(k.t), players: Number(k.players), record: true, source: k.source, url: k.url }))];
+  const totals = [...(createdAt !== null && createdAt < end ? [{ t: createdAt, visits: 0, source: null, url: null }] : []),
+    ...old.flatMap(({ t, visits, source, url }) => (visits === null ? [] : [{ t, visits, source, url }])),
+    ...(first !== null ? [{ t: end, visits: first, source: null, url: null }] : [])];
+  return { pastPlayers: players.filter((p) => p.t >= from).sort((a, b) => a.t - b.t), pastVisits: pastVisits(totals, from) };
+}
+
 export async function series(db: Db, id: number, tf: Timeframe): Promise<Series | null> {
   const head = (await db.query<{ name: string; first_sample_at: string | null; created_at: string | null }>(
     `SELECT u.name, s.first_sample_at, u.created_at FROM universes u JOIN universe_stats s USING (universe_id) WHERE u.universe_id=$1`, [id]))[0];
@@ -365,7 +384,9 @@ export async function series(db: Db, id: number, tf: Timeframe): Promise<Series 
   const events = (await db.query<{ t: number; kind: GameEvent["kind"]; payload: Record<string, unknown> }>(
     `SELECT extract(epoch FROM ts)::float8 AS t, kind, payload FROM events WHERE universe_id=$1 AND ts >= to_timestamp($2::float8) ORDER BY ts DESC LIMIT 200`, [id, from])).reverse();
   const createdAt = head.created_at ? new Date(head.created_at).getTime() / 1000 : null;
+  const before = raw ? { pastPlayers: [], pastVisits: [] } : await past(db, id, from, createdAt);
   return {
+    ...before,
     id, name: head.name, tf, bucketSec, points, events, historyFrom: head.first_sample_at ? new Date(head.first_sample_at).getTime() / 1000 : null,
     requestedFrom: spec.days === null ? createdAt : createdAt === null ? from : Math.max(from, createdAt),
   };

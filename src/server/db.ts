@@ -110,6 +110,7 @@ export async function migrate(db: Db): Promise<string[]> {
   if (!(await has("004_items.sql"))) await run("004_items.sql");
   if (!(await has("005_peaks.sql"))) await run("005_peaks.sql");
   if (!(await has("006_earned.sql"))) await run("006_earned.sql");
+  if (!(await has("007_past.sql"))) await run("007_past.sql");
   if (!(await has("008_earned_average.sql"))) await run("008_earned_average.sql");
   return applied;
 }

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/server/db";
 import { claimDue, enqueueFound, enqueueUniverses, fillEarned, ingestBatch, saveStores } from "@/server/ingest/ingest";
 import { nextItems, saveItems } from "@/server/ingest/items";
+import { importPast } from "@/server/ingest/past";
 import { importPeaks } from "@/server/ingest/peaks";
 import { importSeed, saveCharts } from "@/server/ingest/seed";
 import { activity, chart, creatorParams, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, overview, peerBenchmark, series, trending, trendingParams } from "@/server/queries";
@@ -212,6 +213,25 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(await get(3)).toMatchObject({ peak: 95_000, record: null });
     write([{ id: 3, n: "x", p: 1, from: "2024-12-31", s: "b" }]); await expect(importPeaks(db, file)).rejects.toThrow("fonte sconosciuta");
     write([]); await importPeaks(db, file); await db.query("DELETE FROM universes WHERE universe_id=77");
+  });
+  it("mostra i dati di prima di Undertick con la fonte, senza toccare i propri", async () => {
+    const at = (iso: string) => Date.parse(iso) / 1000, day = Math.floor(now / 1000) - 10 * 86_400;
+    await enqueueUniverses(db, [60], "manual");
+    await ingestBatch(db, [60], [snap(60, 500, { visits: 9000, createdAt: "2024-01-01T00:00:00Z" })], new Date(now));
+    const own = (await series(db, 60, "ALL"))!.points;
+    // Senza letture altrui resta la media vera dall'uscita, e solo dove il periodo la contiene.
+    expect((await series(db, 60, "ALL"))!.pastVisits).toMatchObject([{ from: at("2024-01-01T00:00:00Z"), source: null }]);
+    expect((await series(db, 60, "30d"))!.pastVisits).toEqual([]); expect((await series(db, 60, "24h"))!).toMatchObject({ pastPlayers: [], pastVisits: [] });
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "ut-")), "past.gz");
+    const write = (r: unknown[][]) => writeFileSync(file, gzipSync([{ v: 1, sources: { a: ["Fonte", "https://example.com/"] } }, { id: 60, r }].map((x) => JSON.stringify(x)).join("\n")));
+    write([[at("2024-01-11T00:00:00Z"), 70, 1000, "a"], [day, null, 8000, "a"], [Math.floor(now / 1000) + 9, 9, 9, "a"]]);
+    expect(await importPast(db, file)).toBe(3); expect(await importPast(db, file)).toBe(0);
+    const s = (await series(db, 60, "ALL"))!;
+    expect(s.points).toEqual(own); expect(s.pastPlayers).toEqual([{ t: at("2024-01-11T00:00:00Z"), players: 70, record: false, source: "Fonte", url: "https://example.com/" }]);
+    expect(s.pastVisits).toHaveLength(3); expect(s.pastVisits[0]!.perDay).toBeCloseTo(100); expect(s.pastVisits[2]!.perDay).toBeCloseTo(100, 0);
+    expect((await series(db, 60, "30d"))!.pastVisits).toHaveLength(1);
+    write([[day, 1, 1, "b"]]); await expect(importPast(db, file)).rejects.toThrow("fonte sconosciuta");
+    await db.query("DELETE FROM past_readings"); await db.query("DELETE FROM universes WHERE universe_id=60");
   });
   it("mette in fila per voto contando quanti sono i voti", async () => {
     await enqueueUniverses(db, [50, 51, 52], "manual");
