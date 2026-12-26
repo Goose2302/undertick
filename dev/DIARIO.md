@@ -3,6 +3,7 @@
 ## In attesa del sì
 
 - Dati di prima di Undertick nei grafici da 7 giorni ad All: visite medie dall'uscita per ogni gioco, letture vecchie di giocatori e record dove una fonte li pubblica, sempre con il link.
+- 3.143 giochi in più nel catalogo (54.875 in tutto).
 
 ## Idee
 
