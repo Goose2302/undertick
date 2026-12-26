@@ -10,7 +10,7 @@ import { nextItems, saveItems } from "@/server/ingest/items";
 import { importPast } from "@/server/ingest/past";
 import { importPeaks } from "@/server/ingest/peaks";
 import { importSeed, saveCharts } from "@/server/ingest/seed";
-import { activity, chart, creatorParams, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, overview, peerBenchmark, series, trending, trendingParams } from "@/server/queries";
+import { activity, chart, creatorParams, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, launches, overview, peerBenchmark, series, trending, trendingParams } from "@/server/queries";
 import type { GameSnapshot } from "@/server/sources/types";
 
 /** Gira su PGlite in memoria. Con TEST_DATABASE_URL gira anche su Postgres/Timescale (database vuoto). */
@@ -144,6 +144,16 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(t.themes).toHaveLength(1); expect(t.themes[0]).toMatchObject({ name: "Quiz", genre: "Party", games: 11, playing: 55_000, growth: null, started: 39, hits: 10 }); expect(t.themes[0]!.rate).toBeCloseTo(1000 / 39); expect(t.themes[0]!.top).toHaveLength(3);
     const quiz = await trending(db, trendingParams.parse({ genre: "Party", theme: "Quiz", age: "30d" })); expect(quiz).toMatchObject({ pool: t.pool, matching: 11 }); expect(quiz.rows[0]!.score).toBe(t.rows.find((r) => r.game.id === quiz.rows[0]!.game.id)!.score);
     await db.query("DELETE FROM universes WHERE universe_id BETWEEN 800 AND 859");
+  });
+  it("legge i giochi nuovi con l'età all'ultima lettura", async () => {
+    const ago = (d: number) => new Date(now - d * DAY).toISOString(), ids = [880, 881, 882, 883, 884, 885, 886];
+    await enqueueUniverses(db, ids, "manual");
+    await ingestBatch(db, [], [snap(880, 1000, { createdAt: ago(10), visits: 700 }), snap(881, 999, { createdAt: ago(20), visits: 100_000 }), snap(882, 5, { createdAt: ago(20), visits: 99_999 }), snap(883, 9000, { createdAt: ago(200), visits: 5e6 }), snap(884, 3000, { createdAt: ago(120), visits: 5e6 }), snap(886, 3000, { createdAt: null, visits: 5e6 })], new Date(now));
+    await ingestBatch(db, [], [snap(885, 2000, { createdAt: ago(100), visits: 1e6 })], new Date(now - 95 * DAY)); // letto a 5 giorni e poi mai più
+    const l = await launches(db);
+    expect(l.hits.map((g) => g.id)).toEqual([884, 885, 880]); expect(l.hits.map((g) => Math.round(g.age))).toEqual([120, 5, 10]); expect(l.hits[2]).toMatchObject({ playing: 1000, visits: 700, name: "Gioco 880", genre: "RPG" });
+    expect(l.rest).toEqual([[20, 100_000]]);
+    await db.query("DELETE FROM universes WHERE universe_id BETWEEN 880 AND 886");
   });
   it("riunisce le attività, somma i creator ed esporta senza formule", async () => {
     expect((await activity(db, [4])).filter((a) => a.item).map((a) => a.kind).sort()).toEqual(["gone", "new", "price"]);

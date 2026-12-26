@@ -82,6 +82,10 @@ export interface PassCheck {
   passes: { name: string; price: number; kind: string | null; usual: PassKindUsual | null; where: Where | null }[];
   missing: (PassKindUsual & { example: { id: number; name: string; icon: string | null; pass: string; price: number } })[];
 }
+/** Un gioco uscito da poco con almeno 1.000 giocatori. `age` e `visits` sono della stessa lettura. */
+export interface LaunchHit { id: number; name: string; icon: string | null; genre: string | null; sub: string | null; playing: number; age: number; visits: number; lastSyncAt: string }
+/** `rest`: età e visite degli altri giochi della stessa età con almeno 100.000 visite. */
+export interface Launches { hits: LaunchHit[]; rest: [age: number, visits: number][] }
 export interface Trending { rows: TrendRow[]; pool: number; matching: number; themes: ThemeRow[] }
 export interface ChartList { id: string; name: string; at: string; rows: (ExplorerRow & { rank: number })[] }
 

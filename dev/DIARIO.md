@@ -2,9 +2,12 @@
 
 ## In attesa del sì
 
+- Pagina Launches: come partono i giochi nuovi nei primi 90 giorni. Scegli un gioco, o metti giorni e visite del tuo, e vedi dove sta rispetto ai giochi della stessa età che oggi hanno almeno 1.000 giocatori, e quanti giochi simili ce l'hanno fatta. Sotto c'è la classifica delle partenze più veloci. Nella scheda dei giochi nuovi c'è il pulsante "Launch check".
+
 ## Idee
 
-- Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
+- Launches, seguito: la curva vera dei primi giorni di un singolo gioco sopra la fascia, quando avremo abbastanza letture nostre (oggi ogni gioco è un punto solo).
+- Launches in My Games: lo stesso controllo già pronto per i propri giochi appena usciti.
 - Avviso quando un gioco nella Watchlist fa un aggiornamento, con l'effetto sui giocatori dopo 24 ore.
 - Orari migliori: quando un genere ha più giocatori, per giorno e ora.
 - Confronto fra creator, come quello fra giochi.

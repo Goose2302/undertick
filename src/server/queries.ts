@@ -5,8 +5,9 @@ import { TF } from "../lib/timeframes.ts";
 import { placeFromLink } from "../lib/roblox-link.ts";
 import type { Basis } from "../lib/revenue.ts";
 import { MIN_PLAYERS, MIN_KNOWN_GROWTH, MIN_STARTED, MIN_THEME_GAMES, STARTED_VISITS, successScore, themeScores, type Parts } from "../lib/success.ts";
+import { HIT_PLAYERS, READ_DAYS } from "../lib/launch.ts";
 import { KINDS, kindOf, middle, MIN_PASS_GAMES, MIN_SHOPS, MISSING_SHARE, PASS_SIZES, priceStats, shopOffers, whereIs, type KindKey, type Offer } from "../lib/passes.ts";
-import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Overview, type PassCheck, type PassKindRow, type PassKindUsual, type PassPrices, type Point, type Series, type Timeframe, type ThemeRow, type Trending, type TrendRow } from "../lib/types.ts";
+import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Launches, type Overview, type PassCheck, type PassKindRow, type PassKindUsual, type PassPrices, type Point, type Series, type Timeframe, type ThemeRow, type Trending, type TrendRow } from "../lib/types.ts";
 
 export const explorerParams = z.object({
   q: z.string().trim().max(80).default(""),
@@ -215,6 +216,21 @@ export async function trending(db: Db, p: z.infer<typeof trendingParams>): Promi
   const top = all.slice(0, 50);
   await attachSparks(db, top.map((r) => r.game), "24h");
   return { rows: top, pool: rows.length, matching: all.length, themes: themes(scored, new Map(rates.map((r) => [r.name, r]))) };
+}
+
+/** I giochi nuovi per la pagina Launches. L'età è quella all'ultima lettura: un gioco non riletto da settimane non deve sembrare fermo. */
+export async function launches(db: Db): Promise<Launches> {
+  const rows = await db.query<Record<string, string | number | null>>(
+    `WITH g AS (SELECT u.universe_id, u.name, u.icon_url, u.genre, u.genre_l2, s.playing, s.visits, s.last_sync_at, extract(epoch FROM s.last_sync_at - u.created_at)::float8 / 86400 AS age ${FROM}
+       WHERE u.gone_at IS NULL AND s.playing IS NOT NULL AND s.visits IS NOT NULL AND (s.playing >= ${HIT_PLAYERS} OR s.visits >= ${STARTED_VISITS}))
+     SELECT * FROM g WHERE age > 0 AND age <= ${READ_DAYS} ORDER BY visits DESC, universe_id`);
+  const out: Launches = { hits: [], rest: [] };
+  for (const r of rows) {
+    const age = Number(r.age), visits = Number(r.visits), playing = Number(r.playing);
+    if (playing >= HIT_PLAYERS) out.hits.push({ id: Number(r.universe_id), name: text(r.name) ?? `Game ${r.universe_id}`, icon: text(r.icon_url), genre: text(r.genre), sub: text(r.genre_l2), playing, age, visits, lastSyncAt: iso(r.last_sync_at)! });
+    else out.rest.push([Math.round(age * 100) / 100, visits]);
+  }
+  return out;
 }
 
 export const passParams = z.object({ genre: z.string().max(60).default(""), theme: z.string().max(60).default(""), min: z.coerce.number().int().refine((v) => (PASS_SIZES as readonly number[]).includes(v)).default(1000) });

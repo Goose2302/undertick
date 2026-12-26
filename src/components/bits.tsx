@@ -49,7 +49,7 @@ export function GameName({ g, note }: { g: ExplorerRow; note?: string }) {
 }
 
 /** Numero dei giocatori collegato al feed live: si colora per un attimo quando cambia. */
-export function Playing({ g, className = "" }: { g: ExplorerRow; className?: string }) {
+export function Playing({ g, className = "" }: { g: Pick<ExplorerRow, "id" | "playing" | "lastSyncAt">; className?: string }) {
   const tick = useLive((s) => s.ticks[g.id]);
   const fresh = tick && (!g.lastSyncAt || tick.at > Date.parse(g.lastSyncAt));
   const dir = tick?.dir ?? 0;
