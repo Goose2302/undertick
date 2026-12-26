@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtAge, fmtAgo, fmtCompact, fmtDate, fmtInt, fmtPeriod, fmtRate, fmtUsd } from "@/lib/format";
+import { playersBefore, visitsBefore } from "@/lib/past";
 import { useLive } from "@/lib/live-store";
 import { basket, BASIS_LABEL, CONVERSION, CREATOR_PAYOUT_DAY, DEFAULT_BASKET, DEV_SHARE, DEVEX_RATE, earningAtRank, formatFactor } from "@/lib/revenue";
 import { sound } from "@/lib/sound";
@@ -93,13 +94,17 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
   const sales = metric === "sales", num = sales ? fmtRate : fmtInt;
   const qs = useQueries({ queries: all.map((x) => ({ queryKey: ["series", x.id, tf], queryFn: () => api<Series>(`/api/games/${x.id}/series?tf=${tf}`), refetchInterval: 60_000, placeholderData: keepPreviousData })) });
   const stamp = qs.map((q) => q.dataUpdatedAt).join() + metric + all.map((o) => `${o.id}:${o.rate}`).join();
-  const lines = useMemo(() => all.map((x, i) => ({
-    key: String(x.id), name: x.name, color: COLORS[x.slot]!, data: (qs[i]?.data?.points ?? []).flatMap((p) => {
+  const lines = useMemo(() => all.map((x, i) => {
+    const h = qs[i]?.data, data = (h?.points ?? []).flatMap((p) => {
       const v = metric === "sales" ? (x.rate === null ? null : p.avg * x.rate) : p[metric];
       return v === null ? [] : [[p.t * 1000, metric === "sales" ? v : Math.round(v)] as [number, number]];
-    }),
-  })), [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
+    });
+    // Le vendite seguono la stima di oggi: sul passato non direbbero niente di vero.
+    const before = !h || metric === "sales" ? undefined : metric === "avg" ? playersBefore(h.pastPlayers, data[0]) : visitsBefore(h.pastVisits, h.bucketSec);
+    return { key: String(x.id), name: x.name, color: COLORS[x.slot]!, data, before };
+  }), [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = qs[0]?.data, main = lines[0]!.data, vals = main.map((p) => p[1]);
+  const old = lines.some((l) => l.before);
   const short = s?.historyFrom && s.requestedFrom && s.historyFrom > s.requestedFrom + 3600;
   const events = useMemo(() => (s?.events ?? []).filter((e) => main.length && e.t * 1000 >= main[0]![0]), [s, main]);
   const dayScale = (s?.bucketSec ?? 0) >= 86_400;
@@ -113,10 +118,10 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
       </div>
       {live && <LiveChart id={g.id} name={g.name} span={live} />}
       {sales && <SalesNow g={g} />}
-      {!live && vals.length > 1 && <p className="num mt-4 flex flex-wrap gap-x-5 text-[13px] text-soft">{([["High", Math.max(...vals)], ["Average", vals.reduce((a, b) => a + b, 0) / vals.length], ["Low", Math.min(...vals)]] as const).map(([l, v]) => <span key={l}>{l} <b className="font-semibold text-ink">{num(v)}</b></span>)}</p>}
+      {!live && vals.length > 1 && <p className="num mt-4 flex flex-wrap gap-x-5 text-[13px] text-soft">{old && s?.historyFrom && <span>Since {fmtDate(s.historyFrom * 1000)}</span>}{([["High", Math.max(...vals)], ["Average", vals.reduce((a, b) => a + b, 0) / vals.length], ["Low", Math.min(...vals)]] as const).map(([l, v]) => <span key={l}>{l} <b className="font-semibold text-ink">{num(v)}</b></span>)}</p>}
       {!live && <div className="mt-2">
         {qs[0]?.isError ? <LoadError what="The history" error={qs[0].error!} retry={() => void qs[0]!.refetch()} />
-          : s && main.length < 2 ? <p className="grid h-[340px] place-items-center text-center text-soft">{sales && rate === null ? "There is no estimate to draw without players or a recent reading." : metric === "visits" ? "Counting visits takes more readings. Undertick reads the biggest games every 5 minutes." : "There is only one reading so far. The curve builds up with the next ones."}</p>
+          : s && main.length < 2 && !old ? <p className="grid h-[340px] place-items-center text-center text-soft">{sales && rate === null ? "There is no estimate to draw without players or a recent reading." : metric === "visits" ? "Counting visits takes more readings. Undertick reads the biggest games every 5 minutes." : "There is only one reading so far. The curve builds up with the next ones."}</p>
           : <Plot lines={lines} events={metric === "avg" ? events : []} height={340} live={tf === "24h"} dayScale={dayScale} format={num} label={`${sales ? "Estimated purchases per hour" : metric === "avg" ? "Players" : "Visits"} for ${g.name}, period ${tf}`} />}
       </div>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -125,10 +130,28 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
         {!live && <button type="button" className="ctl ml-auto" aria-pressed={table} onClick={() => setTable(!table)}>Table</button>}
       </div>
       {sales && <p className="mt-3 text-[13px] text-soft">This is an estimate: today's revenue estimate divided by a typical purchase of {fmtInt(basket(g.passMedian))} Robux, following the players online. Roblox does not publish sales of other people's games. If this game is yours, connect it in <Link className="underline" href="/my-games">My Games</Link> to see the real ones here.</p>}
-      {short && !live && <p className="mt-3 text-[13px] text-soft">Readings for this game start on {fmtDate(s!.historyFrom! * 1000)}. Roblox does not provide earlier history, so the chart grows over time.</p>}
-      {table && !live && <div className="mt-3 max-h-72 overflow-auto"><table className="data num"><thead><tr><th className="text-left">When</th><th className="text-right">Average players</th><th className="text-right">High</th><th className="text-right">Visits</th>{sales && <th className="text-right">Est. purchases per hour</th>}</tr></thead><tbody>{[...(s?.points ?? [])].reverse().map((p) => <tr key={p.t}><td>{new Date(p.t * 1000).toLocaleString("en-US", dayScale ? { dateStyle: "medium" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</td><td className="text-right">{fmtInt(p.avg)}</td><td className="text-right">{fmtInt(p.max)}</td><td className="text-right">{fmtInt(p.visits)}</td>{sales && <td className="text-right">{rate === null ? "–" : fmtRate(p.avg * rate)}</td>}</tr>)}</tbody></table></div>}
+      {short && !live && <p className="mt-3 text-[13px] text-soft">Undertick's readings for this game start on {fmtDate(s!.historyFrom! * 1000)}. <PastNote s={s!} metric={metric} /></p>}
+      {table && !live && s && <div className="mt-3 max-h-72 overflow-auto"><table className="data num"><thead><tr><th className="text-left">When</th><th className="text-right">Average players</th><th className="text-right">High</th><th className="text-right">Visits</th>{sales && <th className="text-right">Est. purchases per hour</th>}</tr></thead><tbody>{[...(s?.points ?? [])].reverse().map((p) => <tr key={p.t}><td>{new Date(p.t * 1000).toLocaleString("en-US", dayScale ? { dateStyle: "medium" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</td><td className="text-right">{fmtInt(p.avg)}</td><td className="text-right">{fmtInt(p.max)}</td><td className="text-right">{fmtInt(p.visits)}</td>{sales && <td className="text-right">{rate === null ? "–" : fmtRate(p.avg * rate)}</td>}</tr>)}
+        {metric === "avg" && [...s!.pastPlayers].reverse().map((p) => <tr key={`${p.t}${p.record}`}><td>{fmtDate(p.t * 1000)}, {p.source}</td><td className="text-right">{p.record ? "–" : fmtInt(p.players)}</td><td className="text-right">{p.record ? fmtInt(p.players) : "–"}</td><td className="text-right">–</td></tr>)}
+        {metric === "visits" && [...s!.pastVisits].reverse().map((p) => <tr key={p.from}><td>{fmtDate(p.from * 1000)} to {fmtDate(p.to * 1000)}</td><td className="text-right">–</td><td className="text-right">–</td><td className="text-right">{fmtInt((p.perDay * s!.bucketSec) / 86_400)} on average</td></tr>)}</tbody></table></div>}
     </section>
   );
+}
+
+/** Le licenze delle letture altrui chiedono la citazione ovunque si mostrano. */
+export function PastSources({ of }: { of: { source: string | null; url: string | null }[] }) {
+  const cited = [...new Map(of.flatMap((p) => (p.source && p.url ? [[p.source, p.url] as const] : [])))];
+  return cited.length > 0 && <> Source: {cited.map(([name, url], i) => <span key={name}>{i > 0 && ", "}<a className="underline" href={url} target="_blank" rel="noreferrer">{name}</a></span>)}.</>;
+}
+
+/** Dice da dove viene la parte vecchia del grafico, o perché manca. */
+function PastNote({ s, metric }: { s: Series; metric: Metric }) {
+  if (metric === "sales") return <>The estimate follows the players online, so it starts there too.</>;
+  const from = <PastSources of={metric === "avg" ? s.pastPlayers : s.pastVisits} />;
+  if (metric === "visits") return s.pastVisits.length ? <>The dashed line before that is the real average between two known visit totals, starting from zero on release day. It does not show the ups and downs in between.{from}</> : <>The visit totals we know are too far apart to say how this period went. Try All.</>;
+  if (!s.pastPlayers.length) return <>Roblox does not publish older player counts and no source we can use has them for this period.{s.pastVisits.length > 0 && " Visits goes back further."}</>;
+  const read = s.pastPlayers.some((p) => !p.record), top = s.pastPlayers.some((p) => p.record);
+  return <>{read && "The dots before that are single readings made by others. The dotted line only joins them, players may have been higher or lower in between. "}{top && "The diamond is the highest peak anyone has reported. "}{from}</>;
 }
 
 export function GamePicker({ exclude, onPick, up = true }: { up?: boolean; exclude: number[]; onPick: (g: ExplorerRow) => void }) {

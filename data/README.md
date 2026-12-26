@@ -27,3 +27,15 @@ La prima riga descrive il file: ora dell'ultima lettura, numero di giochi, class
 | `s`, `u` | fonte in `sources`, pagina precisa se c'è |
 
 L'elenco di EverybodyWiki è sotto licenza CC BY-SA 3.0. RoVitals permette singole cifre con la citazione. Non si usano Rolimon's (vieta raccolta e ripubblicazione dei dati) e lo storico di RoWatcher (dal 20 dicembre 2026 solo per i propri giochi).
+
+# Letture vecchie
+
+`past.ndjson.gz` contiene letture fatte da altri prima di Undertick, per i grafici da 7 giorni in su. Lo scrive `dev/past.ts`. La prima riga elenca le fonti (nome e link, mostrati nel sito), ogni riga seguente è un gioco: `id` e `r`, le letture (ora Unix, giocatori, visite totali, fonte).
+
+| Fonte | Licenza | Contenuto |
+|---|---|---|
+| Jansen Cruz, Kaggle | Apache 2.0 | giochi letti dalle pagine di Roblox fra il 5 e il 13 novembre 2024. Le visite sono arrotondate per difetto (2.8B+), l'ora non ha fuso orario. Modifica nostra: tenuti solo giocatori e visite |
+| RBXGFX, Hugging Face | CC BY 4.0 | i 98 giochi più giocati, 21 novembre 2026. Tenuti solo i giocatori |
+| SajuWorlds Research, DOI 10.5281/zenodo.24623594 | CC BY 4.0 | i 40 giochi più giocati, 10 novembre 2026. Tenuti solo giocatori e visite |
+
+Scartate: `ihhereanth/Roblox_Games` (giochi inventati, chiamati "[Demo]"), `biggiefats/roblox-games-dataset` (copiato da un altro sito di analytics, senza id), `databitio/roblox-games-data` (gennaio-maggio 2022, senza licenza).

@@ -2,6 +2,8 @@
 
 ## In attesa del sì
 
+- Dati di prima di Undertick nei grafici da 7 giorni ad All: visite medie dall'uscita per ogni gioco, letture vecchie di giocatori e record dove una fonte li pubblica, sempre con il link.
+
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.
