@@ -19,7 +19,7 @@ import { GamePicker } from "./game";
 const LaunchChart = dynamic(() => import("./launch-chart").then((m) => m.LaunchChart), { ssr: false, loading: () => <div className="h-[380px] lg:h-[440px]" /> });
 const SHOWN = 20, PERIODS = [[LAUNCH_DAYS, "90 days"], [30, "30 days"], [14, "14 days"]] as const;
 const days = (v: number) => { const n = Math.max(1, Math.round(v)); return `${n} ${n === 1 ? "day" : "days"}`; };
-const times = (v: number) => `${v >= 10 ? fmtInt(v) : v.toFixed(1)}×`;
+const times = (v: number) => `${v >= 9.95 ? fmtInt(v) : v.toFixed(1)}×`;
 
 export function Launches() {
   const asked = useSearchParams().get("game") ?? "", id = /^\d{1,15}$/.test(asked) ? Number(asked) : null;

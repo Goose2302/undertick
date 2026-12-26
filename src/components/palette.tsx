@@ -29,9 +29,13 @@ export function Palette() {
   const on = open && term.length > 1, enc = encodeURIComponent(term);
   const games = useQuery({ queryKey: ["palette", term], enabled: on, queryFn: () => api<ExplorerPage>(`/api/explorer?limit=7&q=${enc}`) });
   const people = useQuery({ queryKey: ["palette-creators", term], enabled: on, queryFn: () => api<CreatorPage>(`/api/creators?limit=3&q=${enc}`) });
+  // Le pagine il cui nome comincia così vanno in cima, quelle che lo contengono dopo i giochi.
+  const word = term.toLowerCase(), named = term.length < 3 ? [] : PAGES.filter((p) => ` ${p.label.toLowerCase()}`.includes(` ${word}`)), first = named.filter((p) => p.label.toLowerCase().startsWith(word)).slice(0, 2);
   const hits: Hit[] = term.length < 2 ? PAGES : [
+    ...first,
     ...(games.data?.rows ?? []).map((g) => ({ key: `g${g.id}`, label: g.name, note: fmtPlayers(g.playing), href: `/games/${g.id}`, icon: g })),
     ...(people.data?.rows ?? []).map((c) => ({ key: `c${c.type}${c.id}`, label: c.name, note: `Creator, ${c.games} ${c.games === 1 ? "game" : "games"}`, href: `/games?creator=${c.type}:${c.id}`, icon: c.top })),
+    ...named.filter((p) => !first.includes(p)).slice(0, 2),
     { key: "all", label: `All results for “${term}”`, note: "Games", href: `/games?q=${enc}` },
   ];
   const pick = Math.min(at, hits.length - 1);

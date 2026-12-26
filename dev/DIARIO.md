@@ -3,6 +3,8 @@
 ## In attesa del sì
 
 - Pagina Launches: come partono i giochi nuovi nei primi 90 giorni. Scegli un gioco, o metti giorni e visite del tuo, e vedi dove sta rispetto ai giochi della stessa età che oggi hanno almeno 1.000 giocatori, e quanti giochi simili ce l'hanno fatta. Sotto c'è la classifica delle partenze più veloci. Nella scheda dei giochi nuovi c'è il pulsante "Launch check".
+- Correzioni: nell'Overview il grafico dei giocatori totali non chiama più "Now" una lettura vecchia, scrive di quando è e si interrompe dove Undertick era chiuso; i totali non si accavallano più sugli schermi medi; nella Map i nomi dei riquadri piccoli non sono più tagliati; in Trending i motivi del punteggio si leggono per intero.
+- Ricerca rapida: scrivendo il nome di una pagina (per esempio "launch" o "map") compare anche la pagina, non solo i giochi.
 
 ## Idee
 
@@ -24,6 +26,7 @@
 - Dal 14 gennaio 2027 gli ID dei giochi nuovi non saranno più in ordine di creazione. Il codice non usa quell'ordine: non aggiungere funzioni che ci contano. Fonte: devforum.roblox.com/t/5038569
 - L'aggiornamento automatico e i suoni non sono ancora stati provati da noi su Windows.
 - Live: quando le letture arrivano a ondate, i minuti in mezzo sono fermi.
+- Launches: i "successi" sono i giochi sopra 1.000 giocatori all'ultima lettura, quindi il confronto cambia con l'ora e, al primo avvio, mentre le letture del catalogo si aggiornano. Provato il 26 dicembre 2026: 14 giorni e 320k visite passano dal 12% all'1% in un quarto d'ora. Da rendere più stabile, per esempio con la media dei giocatori degli ultimi giorni invece dell'ultima lettura.
 
 ## Scartate da Andrea
 

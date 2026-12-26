@@ -14,7 +14,7 @@ type Key = "playing" | "rev" | "active" | "hits" | "perGame" | "topShare" | "new
 const perGame = (g: GenreRow) => (g.active ? g.playing / g.active : 0), val = (g: GenreRow, k: Key) => (k === "perGame" ? perGame(g) : g[k] ?? -1);
 /** "All" è il valore di Roblox per i giochi senza un genere scelto. */
 const label = (name: string) => (name === "All" ? "No genre chosen" : name);
-const pct = (v: number) => `${v.toFixed(v < 10 ? 1 : 0)}%`;
+const pct = (v: number) => `${v === 0 ? 0 : v.toFixed(v < 10 ? 1 : 0)}%`;
 const COLS: [Key, string, string, (g: GenreRow) => string, string][] = [
   ["playing", "Players", "Players online now", (g) => fmtCompact(g.playing), ""], ["rev", "Est. revenue per day", "Sum of the estimates", (g) => fmtUsd(g.rev), "hidden sm:table-cell"], ["active", "Active games", "Games with at least 10 players now", (g) => fmtInt(g.active), "hidden md:table-cell"],
   ["perGame", "Players per active game", "Demand for each game competing for it", (g) => fmtInt(perGame(g)), "hidden sm:table-cell"], ["topShare", "Held by top 3", "Share of players in the three biggest games", (g) => pct(g.topShare), "hidden lg:table-cell"],

@@ -41,10 +41,10 @@ export function GameMap() {
       {q.isError && <div className="mt-4"><LoadError what="The map" error={q.error} retry={() => void q.refetch()} /></div>}
       <div ref={box} className="relative mt-4 h-[max(460px,calc(100dvh-270px))] overflow-hidden rounded-xl" onPointerLeave={() => setTip(null)}>
         {q.isPending && <span className="skeleton block size-full" />}
-        {games.map((g, i) => { const t = tiles[i]; if (!t) return null; const w = t.w - 3, h = t.h - 3, icon = Math.min(w, h) * 0.34, big = w > 84 && h > 66; return (
+        {games.map((g, i) => { const t = tiles[i]; if (!t) return null; const w = t.w - 3, h = t.h - 3, icon = Math.min(92, Math.min(w, h) * 0.34), big = w > 84 && h > 82; return (
           <Link key={g.id} href={`/games/${g.id}`} className="tile" aria-label={`${g.name}, ${show(by, g)}, ${g.delta === null ? "no change known" : fmtPct(g.delta)}`} onClick={() => sound.play("select")}
             onPointerMove={(e) => { const r = box.current!.getBoundingClientRect(); setTip({ g, x: e.clientX - r.left, y: e.clientY - r.top }); }} style={{ left: t.x + 1.5, top: t.y + 1.5, width: Math.max(0, w), height: Math.max(0, h), backgroundColor: tone(g.delta) }}>
-            {big ? <span className="flex size-full flex-col items-center justify-center gap-1 p-1.5 text-center"><GameIcon g={g} size={Math.min(92, icon)} /><b className="w-full truncate font-semibold" style={{ fontSize: Math.min(19, Math.max(11.5, w / 13)) }}>{g.name}</b><span className="num text-white/85" style={{ fontSize: Math.min(15, Math.max(11, w / 16)) }}>{show(by, g)}{h > 96 && g.delta !== null && <span className="block">{fmtPct(g.delta)}</span>}</span></span>
+            {big ? <span className="flex size-full flex-col items-center justify-center gap-1 p-1.5 text-center"><GameIcon g={g} size={icon} /><b className="w-full truncate font-semibold" style={{ fontSize: Math.min(19, Math.max(11.5, w / 13)) }}>{g.name}</b><span className="num text-white/85" style={{ fontSize: Math.min(15, Math.max(11, w / 16)) }}>{show(by, g)}{h > 96 && g.delta !== null && <span className="block">{fmtPct(g.delta)}</span>}</span></span>
               : <span className="grid size-full place-items-center">{Math.min(w, h) > 20 && <GameIcon g={g} size={Math.min(w, h) * 0.66} />}</span>}
           </Link>); })}
         {q.data && !games.length && <p className="grid size-full place-items-center text-soft">No game has players in this genre right now.</p>}

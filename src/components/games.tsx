@@ -107,7 +107,7 @@ function Filters({ f, set }: { f: Filters; set: (p: Partial<Filters>) => void })
       {sel("genre", "Genre", [["", "All genres"], ...(data?.genres ?? []).map((g) => [g.name, g.name] as [string, string])])}
       {sel("like", "Rating", [["0", "Any rating"], ["60", "Likes over 60%"], ["80", "Likes over 80%"], ["90", "Likes over 90%"]])}
       {sel("age", "Game age", [["any", "Any age"], ["new", "Released in the last 30 days"], ["30d", "1 month to 1 year"], ["1y", "1 to 3 years"], ["old", "Over 3 years"]])}
-      {sel("upd", "Last update", [["any", "Updated any time"], ["7d", "Updated in the last 7 days"], ["30d", "Updated in the last 30 days"], ["90d", "Updated in the last 90 days"], ["stale", "No update for 180 days"]])}
+      {sel("upd", "Last update", [["any", "Any update"], ["7d", "Updated in the last 7 days"], ["30d", "Updated in the last 30 days"], ["90d", "Updated in the last 90 days"], ["stale", "No update for 180 days"]])}
       {sel("fmt", "Server size", [["any", "Any server size"], ["s", "Servers up to 10"], ["m", "Servers of 11 to 30"], ["l", "Servers over 30"]])}
       {sel("sort", "Sort by", SORTS.map(([k, l]) => [k, `Sort: ${l}`]), "sm:hidden")}
     </div>

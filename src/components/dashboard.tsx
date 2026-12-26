@@ -5,12 +5,13 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
-import { fmtCompact, fmtInt, fmtUsd } from "@/lib/format";
+import { fmtCompact, fmtInt, fmtStamp, fmtUsd } from "@/lib/format";
+import { marketLine } from "@/lib/market";
 import { sound } from "@/lib/sound";
 import type { ExplorerRow, Home, Overview } from "@/lib/types";
 import { Delta, GameName, LoadError, Playing, Revenue, Spark } from "./bits";
 import { Count } from "./fx";
-import { useOverview } from "./providers";
+import { useNow, useOverview } from "./providers";
 
 const Plot = dynamic(() => import("./plot").then((m) => m.Plot), { ssr: false, loading: () => <div className="h-[296px]" /> });
 
@@ -48,9 +49,9 @@ function Totals({ o }: { o?: Overview }) {
   return (
     <section aria-label="Totals" className="panel grid grid-cols-2 overflow-hidden md:grid-cols-5">
       {cells.map(([label, value, format, note, href], i) => (
-        <Link key={label} href={href} onClick={() => sound.play("click")} className={`p-4 transition-colors hover:bg-raise lg:px-5 ${i === 0 ? "col-span-2 border-b border-line md:col-span-1 md:border-b-0" : ""} ${i > 0 ? "md:border-l md:border-line" : ""}`}>
+        <Link key={label} href={href} onClick={() => sound.play("click")} className={`p-4 transition-colors hover:bg-raise xl:px-5 ${i === 0 ? "col-span-2 border-b border-line md:col-span-1 md:border-b-0" : ""} ${i > 0 ? "md:border-l md:border-line" : ""}`}>
           <span className="block text-[13px] text-soft">{label}</span>
-          <span className={`num mt-1 block font-semibold tracking-tight ${i === 0 ? "text-[30px] text-accent" : "text-[26px]"} leading-tight`}>{value === null ? "–" : <Count value={value} format={format} />}</span>
+          <span className={`num mt-1 block font-semibold tracking-tight ${i === 0 ? "text-[30px] text-accent md:text-[20px] xl:text-[26px]" : "text-[26px]"} leading-tight`}>{value === null ? "–" : <Count value={value} format={format} />}</span>
           <span className="num block text-[13px] text-soft">{note}</span>
         </Link>
       ))}
@@ -59,15 +60,17 @@ function Totals({ o }: { o?: Overview }) {
 }
 
 function Market({ o }: { o?: Overview }) {
-  const m = o?.market ?? [];
-  const lines = useMemo(() => [{ key: "market", name: "Players", color: "#3a9fd4", data: m.map((p) => [p.t * 1000, p.ccu] as [number, number]) }], [o?.market]); // eslint-disable-line react-hooks/exhaustive-deps
+  const m = o?.market ?? [], now = useNow(30_000), last = m.at(-1);
+  // Il catalogo parte con letture già fatte: finché non ne arrivano di nuove si dice di quando sono.
+  const { fresh } = marketLine(m, now ?? 0);
+  const lines = useMemo(() => [{ key: "market", name: "Players", color: "#3a9fd4", data: marketLine(m, 0).data }], [o?.market]); // eslint-disable-line react-hooks/exhaustive-deps
   const vals = m.map((p) => p.ccu);
   return (
     <section className="panel p-5">
       <h2 className="text-[16px] font-semibold">Players in games with over 1,000 online</h2>
       {m.length < 3 ? <p className="grid h-[296px] place-items-center text-center text-soft">The curve starts after three full readings, one every ten minutes.</p> : <>
-        <p className="num mt-1 flex flex-wrap gap-x-5 text-[13px] text-soft"><span>Now <b className="font-semibold text-ink">{fmtCompact(vals.at(-1))}</b></span><span>High <b className="font-semibold text-ink">{fmtCompact(Math.max(...vals))}</b></span><span>Low <b className="font-semibold text-ink">{fmtCompact(Math.min(...vals))}</b></span></p>
-        <Plot lines={lines} height={296} live fromZero={false} label={`Player trend, latest value ${fmtInt(vals.at(-1))}`} />
+        <p className="num mt-1 flex flex-wrap gap-x-5 text-[13px] text-soft"><span>{fresh || !last ? "Now" : `Last reading, ${fmtStamp(last.t * 1000)}`} <b className="font-semibold text-ink">{fmtCompact(vals.at(-1))}</b></span><span>High <b className="font-semibold text-ink">{fmtCompact(Math.max(...vals))}</b></span><span>Low <b className="font-semibold text-ink">{fmtCompact(Math.min(...vals))}</b></span></p>
+        <Plot lines={lines} height={296} live={fresh} fromZero={false} label={`Player trend, latest value ${fmtInt(vals.at(-1))}`} />
       </>}
     </section>
   );

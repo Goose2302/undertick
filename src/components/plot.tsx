@@ -12,7 +12,7 @@ use([LineChart, EffectScatterChart, GridComponent, TooltipComponent, MarkLineCom
 
 const C = { ink: "#f4f6fa", soft: "#9aa3b2", line: "#1f232d", raise: "#191c24", edge: "#333947" };
 
-export interface PlotLine { key: string; name: string; color: string; data: [ms: number, value: number][]; before?: Before }
+export interface PlotLine { key: string; name: string; color: string; data: [ms: number, value: number | null][]; before?: Before }
 const BEFORE = { dots: "one reading", records: "record", steps: "average" } as const;
 const EVENT: Record<GameEvent["kind"], string> = { update: "Game update", breakout: "Player breakout", rename: "Name change" };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // i nomi li scrivono i creator

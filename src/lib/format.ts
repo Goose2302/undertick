@@ -52,3 +52,4 @@ export function fmtPeriod(since: string, until: string): string {
   return since === `${year}-01-01` && until === `${year}-12-31` ? `during ${year}` : `between ${day(since)} and ${day(until)}`;
 }
 export const fmtDate = (iso: string | number) => new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
+export const fmtStamp = (ms: number) => new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
