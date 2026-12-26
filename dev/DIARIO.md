@@ -2,10 +2,6 @@
 
 ## In attesa del sì
 
-- Pagina Launches: come partono i giochi nuovi nei primi 90 giorni. Scegli un gioco, o metti giorni e visite del tuo, e vedi dove sta rispetto ai giochi della stessa età che oggi hanno almeno 1.000 giocatori, e quanti giochi simili ce l'hanno fatta. Sotto c'è la classifica delle partenze più veloci. Nella scheda dei giochi nuovi c'è il pulsante "Launch check".
-- Correzioni: nell'Overview il grafico dei giocatori totali non chiama più "Now" una lettura vecchia, scrive di quando è e si interrompe dove Undertick era chiuso; i totali non si accavallano più sugli schermi medi; nella Map i nomi dei riquadri piccoli non sono più tagliati; in Trending i motivi del punteggio si leggono per intero.
-- Ricerca rapida: scrivendo il nome di una pagina (per esempio "launch" o "map") compare anche la pagina, non solo i giochi.
-
 ## Idee
 
 - Launches, seguito: la curva vera dei primi giorni di un singolo gioco sopra la fascia, quando avremo abbastanza letture nostre (oggi ogni gioco è un punto solo).
@@ -34,6 +30,7 @@
 
 ## Pubblicate
 
+- 0.11.0: pagina Launches, come partono i giochi nuovi nei primi 90 giorni, con il controllo del proprio gioco e il pulsante "Launch check" nelle schede; ricerca rapida che trova anche le pagine; Overview che dice di quando è l'ultima lettura e non accavalla i totali; testi tagliati corretti in Map e Trending.
 - 0.10.0: dati di prima di Undertick nei grafici da 7 giorni ad All (visite medie dall'uscita, letture vecchie di giocatori e record, sempre con la fonte), anche in Compare; All earned più stabile, con la media del guadagno al giorno invece della posizione di oggi in Top Earning.
 - 0.9.0: All earned, quanto ha guadagnato ogni gioco dall'uscita, stimato dalle visite vere (scheda, Games anche come ordine, Compare, CSV); 3.143 giochi in più (54.875 in tutto).
 - 0.8.2: sicurezza, un sito esterno non può più far passare le sue richieste per quelle di Undertick aperto sul PC (non dava accesso alle chiavi, solo ad aggiungere giochi).
