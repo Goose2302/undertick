@@ -68,11 +68,11 @@ Not included: the ads shown before joining free games, which started on December
 **All earned** is the total since release (`earnedSinceRelease`). Roblox counts every visit from the first day, but does not say what a visit earned in the past, so:
 
 ```
-last 12 months = estimate per day × 365 (or the days since release), never more visits than the game has
-before that    = remaining visits × a rate halfway between today's and the usual one for that kind of game
+last 12 months = average estimate per day × 365 (or the days since release), never more visits than the game has
+before that    = remaining visits × a rate halfway between the recent one and the usual one for that kind of game
 ```
 
-The visits per day used here are measured over up to 14 days, so the total does not jump from one day to the next. What creators receive per hour played on Roblox has barely moved, from 1.30 cents in 2021 to 1.19 in Q3 2026 (Roblox 10-K filings and shareholder letter), so today's rate is a fair start for past years. The whole catalog adds up to about $4.7 billion, below the $6.0 billion Roblox paid all creators from 2018 to September 2026.
+The estimate per day is averaged over about 90 days of readings (`averageDay`) and the visits per day are measured over up to 14 days, so moving a couple of places on Top Earning does not swing the total. What creators receive per hour played on Roblox has barely moved, from 1.30 cents in 2021 to 1.19 in Q3 2026 (Roblox 10-K filings and shareholder letter), so today's rate is a fair start for past years. The whole catalog adds up to about $4.7 billion, below the $6.0 billion Roblox paid all creators from 2018 to September 2026.
 
 **Purchases per hour** run the same calculation backwards (`purchaseRate`): the day's revenue divided by the spend per purchase, spread over the players online. Roblox returns 0 sales for every pass of other people's games, so there is no real count to show and no split by item.
 

@@ -180,6 +180,20 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     await saveCharts(db, [{ id: "top-earning", name: "Top Earning", ids: [3] }]);
     expect((await mid(4)).factor).toBeNull(); expect((await mid(4)).mid).toBeLessThan(a.mid); expect((await mid(3)).mid).toBeCloseTo(earningAtRank(1), 4);
   });
+  it("un giorno in un'altra posizione non fa saltare il totale dall'uscita", async () => {
+    const rank = (ids: number[]) => saveCharts(db, [{ id: "top-earning", name: "Top Earning", ids }]);
+    const games = [1, 2, 3].map((k) => 900 + k), t0 = now - 2 * DAY, at = (d: number) => new Date(t0 + d * DAY);
+    const read = (d: number) => ingestBatch(db, games, games.map((id) => snap(id, 5000, { visits: 1_000_000_000 + d * 1_000_000 })), at(d));
+    const get = async () => (await gameDetail(db, 901, "24h"))!.game;
+    await enqueueUniverses(db, games, "manual"); await read(0); await rank(games); await read(1);
+    const before = await get(); expect(before.earned!.day).toBeCloseTo(earningAtRank(1), 4);
+    await rank([902, 903, 901]); await read(2);
+    const after = await get();
+    expect(after.rev!.mid).toBeCloseTo(earningAtRank(3), 4); // la stima di oggi segue la classifica
+    expect(after.earned!.day).toBeCloseTo(earningAtRank(1) + (earningAtRank(3) - earningAtRank(1)) / 9, 4);
+    expect(after.earned!.mid / before.earned!.mid).toBeGreaterThan(0.9); expect(after.earned!.mid).toBeLessThan(before.earned!.mid);
+    await rank([3]); await db.query("DELETE FROM universes WHERE universe_id IN (901,902,903)");
+  });
   it("tiene il picco più alto con la sua ora e lo distingue da quello pubblicato da altri", async () => {
     const get = async (id: number) => (await gameDetail(db, id, "24h"))!.game;
     const t = new Date(now + 60_000), later = new Date(now + 120_000);

@@ -2,6 +2,8 @@
 
 ## In attesa del sì
 
+- All earned più stabile: usa la media del guadagno al giorno nel tempo, non la posizione di oggi in Top Earning.
+
 ## Idee
 
 - Pagina "In arrivo": giochi usciti da poco che crescono più in fretta, con la curva dei primi giorni.

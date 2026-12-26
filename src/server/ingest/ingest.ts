@@ -1,7 +1,7 @@
 import type { Db, Queryable } from "../db.ts";
 import type { FoundGame, GameSnapshot, Pass } from "../sources/types.ts";
 import type { LiveMessage } from "../../lib/types.ts";
-import { ageInDays, earnedSinceRelease, earningAtRank, estimateDailyRevenue, medianPrice, RANK_RANGE, underCap, visitsFromPlayers, type Basis } from "../../lib/revenue.ts";
+import { ageInDays, averageDay, earnedSinceRelease, earningAtRank, estimateDailyRevenue, medianPrice, RANK_RANGE, underCap, visitsFromPlayers, type Basis } from "../../lib/revenue.ts";
 import { BREAKOUT, isBreakout, nextPollDelay, withJitter } from "./planner.ts";
 
 /** Registra id nuovi. Restano "in attesa" finché il primo campione non arriva. */
@@ -228,8 +228,8 @@ export async function applyEarningOrder(q: Queryable): Promise<void> {
 }
 
 export async function refreshRevenue(q: Queryable, ids: number[]): Promise<void> {
-  const rows = await q.query<{ universe_id: number; playing: number | null; avg24: number | null; visits_day: number | null; visits_basis: Basis | null; median: number | null; genre: string | null; genre_l2: string | null; earn_mid: number | null; visits: number | null; created_at: string | null; pace: number | null }>(
-    `SELECT s.universe_id, s.playing, s.avg24, s.visits_day, s.visits_basis, p.median, u.genre, u.genre_l2, s.earn_mid, s.visits, u.created_at, w.pace
+  const rows = await q.query<{ universe_id: number; playing: number | null; avg24: number | null; visits_day: number | null; visits_basis: Basis | null; median: number | null; genre: string | null; genre_l2: string | null; earn_mid: number | null; visits: number | null; created_at: string | null; pace: number | null; last_sync_at: string | null; earned_day: number | null; earned_days: number | null; earned_day_at: string | null }>(
+    `SELECT s.universe_id, s.playing, s.avg24, s.visits_day, s.visits_basis, p.median, u.genre, u.genre_l2, s.earn_mid, s.visits, u.created_at, w.pace, s.last_sync_at, s.earned_day, s.earned_days, s.earned_day_at
      FROM universe_stats s JOIN universes u USING (universe_id) LEFT JOIN stores p USING (universe_id)
      -- Il totale dall'uscita non deve saltare da un giorno all'altro: il ritmo delle visite si misura sulla finestra più lunga che c'è.
      LEFT JOIN LATERAL (
@@ -247,12 +247,16 @@ export async function refreshRevenue(q: Queryable, ids: number[]): Promise<void>
     const ranked = !!e && e.mid > 0 && r.earn_mid !== null;
     const k = !e || e.mid <= 0 ? 1 : ranked ? Number(r.earn_mid) / e.mid : cap === null ? 1 : underCap(e.mid, cap) / e.mid;
     const pace = r.pace === null ? visitsDay : Number(r.pace);
-    const all = earnedSinceRelease({ visits: r.visits === null ? null : Number(r.visits), visitsDay: pace, ageDays: ageInDays(r.created_at), day: e && e.mid * k, ranked, passMedian: r.median, genre: r.genre, sub: r.genre_l2 });
-    return { id: Number(r.universe_id), al: all?.low ?? null, am: all?.mid ?? null, ah: all?.high ?? null, ap: all && pace, v: visitsDay, lo: e && (ranked ? (e.mid * k) / RANK_RANGE : e.low * k), mid: e && e.mid * k, hi: e && (ranked ? e.mid * k * RANK_RANGE : e.high * k), c: e ? (measured ? r.visits_basis : 0) : null, k: Math.abs(k - 1) < 1e-9 ? null : k };
+    // Una stima dedotta dai soli giocatori non entra nella media: resterebbe a pesare anche dopo la misura vera.
+    const now = e && e.mid * k, sure = now !== null && r.last_sync_at !== null && (ranked || measured), had = r.earned_day !== null && r.earned_days !== null && r.earned_day_at !== null;
+    const prev = had ? { usd: Number(r.earned_day), days: Number(r.earned_days) } : null;
+    const avg = sure ? averageDay(prev, now, had ? (new Date(r.last_sync_at!).getTime() - new Date(r.earned_day_at!).getTime()) / 86_400_000 : 0) : prev;
+    const all = earnedSinceRelease({ visits: r.visits === null ? null : Number(r.visits), visitsDay: pace, ageDays: ageInDays(r.created_at), day: avg?.usd ?? now, ranked, passMedian: r.median, genre: r.genre, sub: r.genre_l2 });
+    return { id: Number(r.universe_id), al: all?.low ?? null, am: all?.mid ?? null, ah: all?.high ?? null, ap: all && pace, ad: avg?.usd ?? null, aw: avg?.days ?? null, at: sure ? new Date(r.last_sync_at!).toISOString() : r.earned_day_at && new Date(r.earned_day_at).toISOString(), v: visitsDay, lo: e && (ranked ? (e.mid * k) / RANK_RANGE : e.low * k), mid: e && e.mid * k, hi: e && (ranked ? e.mid * k * RANK_RANGE : e.high * k), c: e ? (measured ? r.visits_basis : 0) : null, k: Math.abs(k - 1) < 1e-9 ? null : k };
   });
   await q.query(
-    `UPDATE universe_stats s SET visits_day=r.v, visits_basis=r.c, rev_low=r.lo, rev_mid=r.mid, rev_high=r.hi, rev_conf=r.c, rev_factor=r.k, earned_low=r.al, earned_mid=r.am, earned_high=r.ah, earned_pace=r.ap
-     FROM jsonb_to_recordset($1::jsonb) AS r(id bigint, v float8, lo float8, mid float8, hi float8, c smallint, k float8, al float8, am float8, ah float8, ap float8) WHERE s.universe_id=r.id`, [JSON.stringify(out)]);
+    `UPDATE universe_stats s SET visits_day=r.v, visits_basis=r.c, rev_low=r.lo, rev_mid=r.mid, rev_high=r.hi, rev_conf=r.c, rev_factor=r.k, earned_low=r.al, earned_mid=r.am, earned_high=r.ah, earned_pace=r.ap, earned_day=r.ad, earned_days=r.aw, earned_day_at=r.at
+     FROM jsonb_to_recordset($1::jsonb) AS r(id bigint, v float8, lo float8, mid float8, hi float8, c smallint, k float8, al float8, am float8, ah float8, ap float8, ad float8, aw float8, at timestamptz) WHERE s.universe_id=r.id`, [JSON.stringify(out)]);
 }
 
 /** Riempie i totali dall'uscita per chi aggiorna da una versione che non li aveva: i giochi vuoti si rileggono anche dopo un mese. */

@@ -85,7 +85,7 @@ export function underCap(mid: number, cap: number): number {
  *
  * Il totale delle visite è vero e parte dal giorno dell'uscita. Quello che non si sa è quanto rendeva ogni visita in passato:
  *
- *   ultimi 12 mesi = stima di oggi al giorno × 365 (o i giorni dall'uscita), mai più delle visite che il gioco ha davvero
+ *   ultimi 12 mesi = stima al giorno, in media nel tempo (averageDay) × 365 (o i giorni dall'uscita), mai più delle visite che il gioco ha davvero
  *   prima          = visite rimaste × resa a metà strada (media geometrica) fra quella di oggi e quella tipica del formato
  *
  * Si può usare la resa di oggi anche per gli anni passati perché quella media di Roblox è quasi ferma: diviso le ore giocate,
@@ -105,6 +105,20 @@ export function earnedSinceRelease(i: EarnedInput): Earned | null {
   const [lo, hi] = i.ranked ? [1 / RANK_RANGE, RANK_RANGE] : [CONVERSION.low / CONVERSION.mid, CONVERSION.high / CONVERSION.mid];
   const gap = Math.exp(Math.abs(Math.log(now / usual)) / 2); // quanto la metà strada dista dalle due rese
   return { low: recent.usd * lo + before.usd * Math.min(lo, 1 / gap), mid: recent.usd + before.usd, high: recent.usd * hi + before.usd * Math.max(hi, gap), recent, before };
+}
+/**
+ * Media nel tempo della stima al giorno. In Top Earning due posti in più o in meno possono raddoppiare la cifra di oggi,
+ * ma non quello che un gioco ha guadagnato in anni. La prima lettura vale 7 giorni, come la classifica di Roblox. Poi ogni
+ * lettura pesa per il tempo passato dalla precedente, fino a 7 giorni se Undertick è rimasto chiuso. La media copre circa 90 giorni.
+ */
+export interface DayAverage { usd: number; days: number }
+export const AVERAGE_DAYS = 90, READING_DAYS = 7;
+export function averageDay(prev: DayAverage | null, usd: number, passed: number): DayAverage {
+  const weight = Math.min(READING_DAYS, Math.max(0, passed));
+  // Alla prima lettura la classifica può arrivare un attimo dopo: finché non passa tempo, vale la stima più recente.
+  if (!prev || (weight === 0 && prev.days <= READING_DAYS)) return { usd, days: READING_DAYS };
+  const days = Math.min(AVERAGE_DAYS, prev.days + weight);
+  return { usd: prev.usd + ((usd - prev.usd) * weight) / days, days };
 }
 export const ageInDays = (createdAt: string | Date | null, now = Date.now()) => (createdAt ? (now - new Date(createdAt).getTime()) / 86_400_000 : null);
 

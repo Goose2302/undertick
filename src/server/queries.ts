@@ -47,7 +47,7 @@ const UPD_SQL = {
 const FMT_SQL = { s: "u.max_players <= 10", m: "u.max_players BETWEEN 11 AND 30", l: "u.max_players > 30" };
 
 const COLS = `u.universe_id, u.root_place_id, u.name, u.creator_name, u.icon_url, u.genre, u.genre_l2, u.max_players, u.price, u.favorites, u.created_at, u.updated_at,
-  s.playing, s.visits, s.visits_day, s.last_sync_at, s.first_sample_at, s.like_ratio, s.avg24, s.peak_all, s.peak_at, k.players AS k_players, k.at_least, k.since::text AS k_since, k.until::text AS k_until, k.source AS k_source, k.url AS k_url, s.rev_low, s.rev_mid, s.rev_high, s.rev_conf, s.rev_factor, s.earned_low, s.earned_mid, s.earned_high, s.earned_pace, p.median,
+  s.playing, s.visits, s.visits_day, s.last_sync_at, s.first_sample_at, s.like_ratio, s.avg24, s.peak_all, s.peak_at, k.players AS k_players, k.at_least, k.since::text AS k_since, k.until::text AS k_until, k.source AS k_source, k.url AS k_url, s.rev_low, s.rev_mid, s.rev_high, s.rev_conf, s.rev_factor, s.earned_low, s.earned_mid, s.earned_high, s.earned_pace, s.earned_day, p.median,
   CASE WHEN s.playing IS NULL THEN 'unknown' WHEN ${DEAD} THEN 'dead' WHEN ${DORMANT} THEN 'dormant' WHEN s.playing=0 THEN 'zero' ELSE 'live' END AS activity`;
 const FROM = "FROM universe_stats s JOIN universes u USING (universe_id) LEFT JOIN stores p USING (universe_id) LEFT JOIN known_peaks k USING (universe_id)";
 const PEAK = "GREATEST(s.peak_all, k.players)"; // GREATEST ignora i NULL
@@ -72,7 +72,7 @@ function toRow(r: Record<string, unknown>): ExplorerRow {
     playing: num(r.playing), visits: num(r.visits), visitsDay: num(r.visits_day), like: num(r.like_ratio), avg24: num(r.avg24), ...peakOf(r),
     delta: num(r.delta), deltaFrom: iso(r.delta_from), activity: r.activity as Activity,
     rev: r.rev_mid === null ? null : { low: Number(r.rev_low), mid: Number(r.rev_mid), high: Number(r.rev_high), basis: Number(r.rev_conf) as Basis, factor: num(r.rev_factor) },
-    earned: r.earned_mid === null ? null : { low: Number(r.earned_low), mid: Number(r.earned_mid), high: Number(r.earned_high), pace: num(r.earned_pace) },
+    earned: r.earned_mid === null ? null : { low: Number(r.earned_low), mid: Number(r.earned_mid), high: Number(r.earned_high), pace: num(r.earned_pace), day: num(r.earned_day) },
     passMedian: num(r.median), spark: [],
   };
 }

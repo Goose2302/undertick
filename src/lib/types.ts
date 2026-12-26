@@ -24,7 +24,7 @@ export interface ExplorerRow {
   /** deltaFrom è valorizzato quando il confronto parte da meno di un giorno fa. */
   delta: number | null; deltaFrom: string | null; activity: Activity;
   rev: { low: number; mid: number; high: number; basis: Basis; factor: number | null } | null; // USD al giorno
-  earned: { low: number; mid: number; high: number; pace: number | null } | null; // USD dall'uscita, e le visite al giorno usate per il conto
+  earned: { low: number; mid: number; high: number; pace: number | null; day: number | null } | null; // USD dall'uscita, con le visite al giorno e la stima media al giorno usate per il conto
   passMedian: number | null;
   spark: (number | null)[];
 }
