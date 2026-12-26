@@ -42,7 +42,7 @@ When `updates` in `package.json` holds the address of a `latest.json`, every sta
 | Charts, including the Top Earning order | Roblox Charts page, all devices | real |
 | Highest peak | the highest number Undertick has read, or an older record published elsewhere, with its date and a link to the source (`data/peaks.json`) | real, but peaks no source recorded are unknown |
 | Visits per day | difference between two readings of the counter | real, or inferred from players until the second reading (the app says so) |
-| Revenue and purchases per hour | model below | **estimate** |
+| Revenue, all earned and purchases per hour | model below | **estimate** |
 | Sales in My Games | Open Cloud, metric "Robux Spent (Realtime)" | real, only for your own games |
 
 The starting catalog (`data/catalog.ndjson.gz`) holds games read from those same APIs, each with the time of the reading. It is imported on the first start. After that Undertick updates and grows it by searching Roblox for the most common words in known names and by reading the other games of each creator. Roblox offers no complete list, so no site can claim to have them all.
@@ -64,6 +64,15 @@ The median price is kept between 49 and 499 Robux, or 199 if the game sells no p
 **Games on the Roblox Top Earning chart (almost 500) do not use that formula.** Roblox publishes their real order by Robux spent in the last 7 days, and how much its creators receive: about $1.7 billion from July 2025 to June 2026, with an average of $65.7 million for the top 10, $10.8 million for the top 100 and $1.4 million for the top 1,000 ([RDC 2026 figures](https://www.techspot.com/news/113855-roblox-top-creators-making-65-million-year-while.html)). `earningAtRank` is the curve that gives those averages back when the games of each creator are added up, scaled to the latest quarter. The range goes from half to double. Games off the chart stay below the last one on it (`underCap`). `dev/taratura.ts` repeats the check.
 
 Not included: the ads shown before joining free games, which started on December 15, 2026. Roblox gives developers 70% but has not published what they pay.
+
+**All earned** is the total since release (`earnedSinceRelease`). Roblox counts every visit from the first day, but does not say what a visit earned in the past, so:
+
+```
+last 12 months = estimate per day × 365 (or the days since release), never more visits than the game has
+before that    = remaining visits × a rate halfway between today's and the usual one for that kind of game
+```
+
+The visits per day used here are measured over up to 14 days, so the total does not jump from one day to the next. What creators receive per hour played on Roblox has barely moved, from 1.30 cents in 2021 to 1.19 in Q3 2026 (Roblox 10-K filings and shareholder letter), so today's rate is a fair start for past years. The whole catalog adds up to about $4.7 billion, below the $6.0 billion Roblox paid all creators from 2018 to September 2026.
 
 **Purchases per hour** run the same calculation backwards (`purchaseRate`): the day's revenue divided by the spend per purchase, spread over the players online. Roblox returns 0 sales for every pass of other people's games, so there is no real count to show and no split by item.
 

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { memo, useEffect, useState } from "react";
-import { fmtAgo, fmtInt, fmtPct, fmtUsd } from "@/lib/format";
+import { fmtAgo, fmtDate, fmtInt, fmtPct, fmtUsd } from "@/lib/format";
 import { useLive } from "@/lib/live-store";
 import { BASIS_LABEL } from "@/lib/revenue";
 import type { ExplorerRow } from "@/lib/types";
@@ -63,6 +63,17 @@ export function Revenue({ rev, inline, plain }: { rev: ExplorerRow["rev"]; inlin
     <span className="num whitespace-nowrap" title={plain ? "Estimate per day for the creator" : `Estimate per day for the creator, ${BASIS_LABEL[rev.basis]}`}>
       <span className="font-medium">{fmtUsd(rev.mid)}</span>
       {rev.high >= 1 && <span className={`text-[13px] font-normal text-soft ${inline ? "ml-2" : "block"}`}>{fmtUsd(rev.low)}–{fmtUsd(rev.high)}</span>}
+    </span>
+  );
+}
+
+/** Totale stimato dall'uscita, con il suo intervallo. */
+export function Earned({ g }: { g: Pick<ExplorerRow, "earned" | "createdAt"> }) {
+  if (!g.earned) return <span className="text-soft" title="This game has not been read yet">–</span>;
+  return (
+    <span className="num whitespace-nowrap" title={`Estimated total for the creator since ${g.createdAt ? fmtDate(g.createdAt) : "release"}`}>
+      <span className="font-medium">{fmtUsd(g.earned.mid)}</span>
+      {g.earned.high >= 1 && <span className="block text-[13px] font-normal text-soft">{fmtUsd(g.earned.low)}–{fmtUsd(g.earned.high)}</span>}
     </span>
   );
 }

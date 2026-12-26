@@ -7,17 +7,17 @@ import { api } from "@/lib/api-client";
 import { fmtAge, fmtCompact, fmtInt, fmtPeriod } from "@/lib/format";
 import { sound } from "@/lib/sound";
 import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type SortKey, type Timeframe } from "@/lib/types";
-import { Delta, GameName, LoadError, Playing, Revenue, Spark } from "./bits";
+import { Delta, Earned, GameName, LoadError, Playing, Revenue, Spark } from "./bits";
 import { StarButton } from "./fx";
 import { useOverview } from "./providers";
 
 const DEFAULTS = { q: "", tier: "all", like: "0", age: "any", upd: "any", fmt: "any", genre: "", creator: "", tf: "24h", sort: "playing", dir: "desc" };
 type Filters = typeof DEFAULTS;
 const FILTER_KEYS = ["q", "tier", "like", "age", "upd", "fmt", "genre", "creator"] as const;
-const SORTS: [SortKey, string][] = [["playing", "Players"], ["delta", "Change"], ["revenue", "Est. revenue"], ["vday", "Visits per day"], ["visits", "Total visits"], ["peak", "Highest peak"], ["rating", "Rating"], ["updated", "Last update"], ["age", "Release date"], ["name", "Name"]];
+const SORTS: [SortKey, string][] = [["playing", "Players"], ["delta", "Change"], ["revenue", "Est. revenue"], ["earned", "All earned"], ["vday", "Visits per day"], ["visits", "Total visits"], ["peak", "Highest peak"], ["rating", "Rating"], ["updated", "Last update"], ["age", "Release date"], ["name", "Name"]];
 /** Le colonne che su schermi stretti spariscono. Quella scelta per l'ordine resta sempre, al posto della variazione, e le due più larghe prendono anche il posto dei giocatori. */
-const HIDE: Partial<Record<SortKey, string>> = { revenue: "hidden sm:table-cell", vday: "hidden lg:table-cell", visits: "hidden xl:table-cell", peak: "hidden xl:table-cell", rating: "hidden md:table-cell", updated: "hidden xl:table-cell", age: "hidden 2xl:table-cell" };
-const colClass = (k: SortKey, sort: string) => (k === sort ? "" : (k === "delta" && sort in HIDE) || (k === "playing" && (sort === "revenue" || sort === "vday")) ? "hidden sm:table-cell" : HIDE[k] ?? "");
+const HIDE: Partial<Record<SortKey, string>> = { revenue: "hidden sm:table-cell", earned: "hidden xl:table-cell", vday: "hidden lg:table-cell", visits: "hidden 2xl:table-cell", peak: "hidden xl:table-cell", rating: "hidden md:table-cell", updated: "hidden 2xl:table-cell", age: "hidden 2xl:table-cell" };
+const colClass = (k: SortKey, sort: string) => (k === sort ? "" : (k === "delta" && sort in HIDE) || (k === "playing" && (sort === "revenue" || sort === "earned" || sort === "vday")) ? "hidden sm:table-cell" : k === "vday" && sort === "earned" ? "hidden xl:table-cell" : HIDE[k] ?? "");
 const STATE = { dormant: "Empty for 7 days", dead: "Abandoned", zero: "", live: "", unknown: "Waiting" } as const;
 
 /** I filtri vivono nell'indirizzo della pagina: ogni vista si può salvare o condividere. */
@@ -59,17 +59,18 @@ export function Games() {
             <table className={`data transition-opacity ${list.isPlaceholderData ? "opacity-60" : ""}`}>
               <thead><tr>
                 <th className="hidden w-10 text-right !pr-0 sm:table-cell">#</th><th className="w-9 !px-0"><span className="sr-only">Watch</span></th><Th k="name" {...th} left>Game</Th><Th k="playing" {...th} className={colClass("playing", f.sort)}>Players</Th><Th k="delta" {...th} className={colClass("delta", f.sort)}>{f.tf === "ALL" ? "All time" : f.tf}</Th>
-                <th className="hidden text-left md:table-cell">Trend</th><Th k="revenue" {...th} className={colClass("revenue", f.sort)}>Est. revenue per day</Th><Th k="vday" {...th} className={colClass("vday", f.sort)}>Visits per day</Th>
+                <th className="hidden text-left md:table-cell">Trend</th><Th k="revenue" {...th} className={colClass("revenue", f.sort)}>Est. revenue per day</Th><Th k="earned" {...th} className={colClass("earned", f.sort)}>Est. all earned</Th><Th k="vday" {...th} className={colClass("vday", f.sort)}>Visits per day</Th>
                 <Th k="visits" {...th} className={colClass("visits", f.sort)}>Total visits</Th><Th k="peak" {...th} className={colClass("peak", f.sort)}>Peak</Th><Th k="rating" {...th} className={colClass("rating", f.sort)}>Likes</Th><Th k="updated" {...th} className={colClass("updated", f.sort)}>Updated</Th><Th k="age" {...th} className={colClass("age", f.sort)}>Released</Th>
               </tr></thead>
               <tbody>
                 {rows.map((r, i) => <Row key={r.id} r={r} n={i + 1} sort={f.sort} />)}
-                {list.isPending && Array.from({ length: 14 }, (_, i) => <tr key={i}><td colSpan={13}><span className="skeleton block h-9" /></td></tr>)}
+                {list.isPending && Array.from({ length: 14 }, (_, i) => <tr key={i}><td colSpan={14}><span className="skeleton block h-9" /></td></tr>)}
               </tbody>
             </table>
           </div>
         )}
       {rows.some((r) => r.deltaFrom) && f.tf === "24h" && <p className="mt-2 text-[13px] text-soft">* Change since the first available reading, because 24 hours have not passed yet.</p>}
+      {f.sort === "earned" && rows.length > 0 && <p className="mt-2 text-[13px] text-soft">All earned is our estimate of what the creator has received since the game was released. Open a game to see how we get there.</p>}
       {f.sort === "rating" && rows.length > 0 && <p className="mt-2 text-[13px] text-soft">The number of votes counts too: a game with few votes ranks below one with the same likes and many votes.</p>}
       {list.hasNextPage && <button type="button" className="ctl mt-3 w-full" disabled={list.isFetchingNextPage} onClick={() => { sound.play("click"); void list.fetchNextPage(); }}>{list.isFetchingNextPage ? "Loading" : "Show 50 more"}</button>}
     </main>
@@ -131,6 +132,7 @@ const Row = memo(function Row({ r, n, sort }: { r: ExplorerRow; n: number; sort:
       <td className={`text-right ${colClass("delta", sort)}`}><Delta v={r.delta} from={r.deltaFrom} /></td>
       <td className="hidden md:table-cell"><Spark data={r.spark} /></td>
       <td className={`text-right ${colClass("revenue", sort)}`}><Revenue rev={r.rev} /></td>
+      <td className={`text-right ${colClass("earned", sort)}`}><Earned g={r} /></td>
       <td className={`num text-right ${colClass("vday", sort)}`}>{fmtCompact(r.visitsDay)}</td>
       <td className={`num text-right ${colClass("visits", sort)}`}>{fmtCompact(r.visits)}</td>
       <td className={`num text-right ${colClass("peak", sort)}`} title={r.peak ? (r.record ? `${r.record.atLeast ? "At least " : ""}${fmtInt(r.peak)}, ${fmtPeriod(r.record.since, r.record.until)}, ${r.record.source}` : `${fmtInt(r.peak)}, highest read by Undertick`) : undefined}>{fmtCompact(r.peak)}{r.record?.atLeast ? "+" : ""}</td>

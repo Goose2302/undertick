@@ -10,7 +10,7 @@ import type { CreatorPage, ExplorerPage } from "@/lib/types";
 import { GameIcon } from "./bits";
 
 type Hit = { key: string; label: string; note: string; href: string; icon?: { id: number; name: string; icon: string | null } };
-const PAGES: Hit[] = [["Overview", "/dashboard"], ["Trending games", "/trending"], ["Live wall", "/live"], ["Map", "/map"], ["Games", "/games"], ["Highest estimated revenue", "/games?sort=revenue"], ["Rising games", "/games?sort=delta"], ["Released in the last 30 days", "/games?age=new"], ["Creators", "/creators"], ["Roblox charts", "/charts"], ["Genres", "/genres"], ["Game pass prices", "/prices"], ["Compare games", "/compare"], ["Revenue calculator", "/calculator"], ["Watchlist", "/watchlist"], ["My Games", "/my-games"]]
+const PAGES: Hit[] = [["Overview", "/dashboard"], ["Trending games", "/trending"], ["Live wall", "/live"], ["Map", "/map"], ["Games", "/games"], ["Highest estimated revenue", "/games?sort=revenue"], ["Most earned since release", "/games?sort=earned"], ["Rising games", "/games?sort=delta"], ["Released in the last 30 days", "/games?age=new"], ["Creators", "/creators"], ["Roblox charts", "/charts"], ["Genres", "/genres"], ["Game pass prices", "/prices"], ["Compare games", "/compare"], ["Revenue calculator", "/calculator"], ["Watchlist", "/watchlist"], ["My Games", "/my-games"]]
   .map(([label, href]) => ({ key: href!, label: label!, note: "Page", href: href! }));
 
 /** Ricerca rapida: Ctrl+K da qualsiasi pagina, frecce per scegliere, Invio per aprire. */
