@@ -90,7 +90,7 @@ export interface LaunchHit { id: number; name: string; icon: string | null; genr
 /** `rest`: età e visite degli altri giochi della stessa età con almeno 100.000 visite. */
 export interface Launches { hits: LaunchHit[]; rest: [age: number, visits: number][] }
 export interface Trending { rows: TrendRow[]; pool: number; matching: number; themes: ThemeRow[] }
-export interface ChartList { id: string; name: string; at: string; rows: (ExplorerRow & { rank: number })[] }
+export interface ChartList { id: string; name: string; at: string; total: number; rows: (ExplorerRow & { rank: number })[] }
 
 export interface Overview {
   tiers: Record<Tier, { games: number; ccu: number }>;

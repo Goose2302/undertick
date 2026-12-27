@@ -482,13 +482,13 @@ export async function home(db: Db): Promise<Home> {
 export async function chartLists(db: Db): Promise<{ id: string; name: string }[]> {
   return (await db.query<{ sort_id: string; name: string }>("SELECT sort_id, name FROM chart_lists ORDER BY pos")).map((r) => ({ id: r.sort_id, name: r.name }));
 }
-export async function chart(db: Db, id: string): Promise<ChartList | null> {
-  const head = (await db.query<{ name: string; at: string }>("SELECT name, at FROM chart_lists WHERE sort_id=$1", [id]))[0];
+export async function chart(db: Db, id: string, limit = 1000): Promise<ChartList | null> {
+  const head = (await db.query<{ name: string; at: string; total: number }>("SELECT name, at, (SELECT count(*)::int FROM chart_ranks JOIN universe_stats USING (universe_id) WHERE sort_id=$1) AS total FROM chart_lists WHERE sort_id=$1", [id]))[0];
   if (!head) return null;
-  const raw = await db.query(`SELECT c.rank, ${COLS}, ${deltaCols("24h")} ${FROM} JOIN chart_ranks c USING (universe_id) WHERE c.sort_id=$1 ORDER BY c.rank`, [id]);
+  const raw = await db.query(`SELECT c.rank, ${COLS}, ${deltaCols("24h")} ${FROM} JOIN chart_ranks c USING (universe_id) WHERE c.sort_id=$1 ORDER BY c.rank LIMIT $2::int`, [id, limit]);
   const rows = raw.map((r) => ({ ...toRow(r), rank: Number(r.rank) }));
   await attachSparks(db, rows, "24h");
-  return { id, name: head.name, at: iso(head.at)!, rows };
+  return { id, name: head.name, at: iso(head.at)!, total: Number(head.total), rows };
 }
 
 export async function gameDetail(db: Db, id: number, tf: Timeframe): Promise<GameDetail | null> {

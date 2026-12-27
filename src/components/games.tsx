@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { memo, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtAge, fmtCompact, fmtInt, fmtPeriod } from "@/lib/format";
+import { orderByPlayers, useLive } from "@/lib/live-store";
 import { sound } from "@/lib/sound";
 import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type SortKey, type Timeframe } from "@/lib/types";
 import { Delta, Earned, GameName, LoadError, Playing, Revenue, Spark } from "./bits";
@@ -37,7 +38,10 @@ export function Games() {
     queryKey: ["explorer", query], initialPageParam: 0, placeholderData: keepPreviousData, refetchInterval: 60_000,
     queryFn: ({ pageParam }) => api<ExplorerPage>(`/api/explorer?${query}&offset=${pageParam}`), getNextPageParam: (p) => p.nextOffset,
   });
-  const rows = useMemo(() => { const seen = new Set<number>(); return (list.data?.pages ?? []).flatMap((p) => p.rows).filter((r) => !seen.has(r.id) && seen.add(r.id)); }, [list.data]);
+  const loaded = useMemo(() => { const seen = new Set<number>(); return (list.data?.pages ?? []).flatMap((p) => p.rows).filter((r) => !seen.has(r.id) && seen.add(r.id)); }, [list.data]);
+  // La chiave cambia solo quando cambia l'ordine: un tick che non sposta nessuno non ridisegna la tabella.
+  const order = useLive((s) => (f.sort === "playing" ? orderByPlayers(loaded, s.ticks, f.dir).join() : ""));
+  const rows = useMemo(() => { if (!order) return loaded; const byId = new Map(loaded.map((r) => [r.id, r])); return order.split(",").flatMap((id) => byId.get(Number(id)) ?? []); }, [loaded, order]);
   const total = list.data?.pages[0]?.total ?? 0, filtered = FILTER_KEYS.some((k) => f[k] !== DEFAULTS[k]);
   const sortBy = (sort: SortKey) => { sound.play("click"); set(f.sort === sort ? { dir: f.dir === "desc" ? "asc" : "desc" } : { sort, dir: sort === "name" ? "asc" : "desc" }); };
   const th = { f, on: sortBy };

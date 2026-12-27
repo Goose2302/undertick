@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { memo, useEffect, useState } from "react";
 import { fmtAgo, fmtDate, fmtInt, fmtPct, fmtUsd } from "@/lib/format";
-import { useLive } from "@/lib/live-store";
+import { currentPlayers, useLive } from "@/lib/live-store";
 import { BASIS_LABEL } from "@/lib/revenue";
 import type { ExplorerRow } from "@/lib/types";
 
@@ -51,9 +51,9 @@ export function GameName({ g, note }: { g: ExplorerRow; note?: string }) {
 /** Numero dei giocatori collegato al feed live: si colora per un attimo quando cambia. */
 export function Playing({ g, className = "" }: { g: Pick<ExplorerRow, "id" | "playing" | "lastSyncAt">; className?: string }) {
   const tick = useLive((s) => s.ticks[g.id]);
-  const fresh = tick && (!g.lastSyncAt || tick.at > Date.parse(g.lastSyncAt));
+  const now = currentPlayers(g, tick), fresh = tick && (!g.lastSyncAt || tick.at > Date.parse(g.lastSyncAt));
   const dir = tick?.dir ?? 0;
-  return <span key={tick?.at} className={`num ${className} ${dir > 0 ? "animate-tick-up" : dir < 0 ? "animate-tick-down" : ""}`} title={`Read ${fmtAgo(fresh ? new Date(tick.at).toISOString() : g.lastSyncAt)}`}>{fmtInt(fresh ? tick.playing : g.playing)}</span>;
+  return <span key={tick?.at} className={`num ${className} ${dir > 0 ? "animate-tick-up" : dir < 0 ? "animate-tick-down" : ""}`} title={`Read ${fmtAgo(fresh ? new Date(tick.at).toISOString() : g.lastSyncAt)}`}>{fmtInt(now)}</span>;
 }
 
 /** Stima centrale con il suo intervallo: il numero non compare mai da solo. */

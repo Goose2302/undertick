@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtCompact, fmtInt, fmtUsd } from "@/lib/format";
+import { openGenres } from "@/lib/market";
 import { sound } from "@/lib/sound";
 import type { GenreRow } from "@/lib/types";
 import { LoadError } from "./bits";
@@ -25,7 +26,7 @@ export function Genres() {
   const [by, setBy] = useState<"genre" | "sub">("genre"), [sort, setSort] = useState<Key>("playing");
   const q = useQuery({ queryKey: ["genres", by], queryFn: () => api<{ rows: GenreRow[] }>(`/api/genres?by=${by}`), placeholderData: keepPreviousData, refetchInterval: 120_000 });
   const rows = useMemo(() => [...(q.data?.rows ?? [])].sort((a, b) => val(b, sort) - val(a, sort)), [q.data, sort]);
-  const open = [...rows].filter((g) => g.playing >= 50_000 && g.newHits >= 3).sort((a, b) => b.newShare - a.newShare).slice(0, 3);
+  const open = openGenres(rows).slice(0, 3);
   return (
     <main className="space-y-5 px-4 py-6 lg:px-7">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-[24px] font-semibold tracking-tight">Genres</h1><p className="mt-1 text-soft">Where the players are, how crowded it is and whether new games get through.</p></div>

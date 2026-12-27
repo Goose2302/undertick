@@ -4,6 +4,7 @@
 
 - 2.416 giochi in più nel catalogo (57.291 in tutto).
 - Scheda di ogni creator (da Creators, dalla ricerca o dal nome nella scheda di un gioco): giocatori, revenue e totale guadagnato stimati, tutti i giochi per data e visite, quanti sono arrivati a 100k, 1M o più visite, quanto pesa il gioco più grande e cosa costruisce, con il confronto fra due creator. Aprendola arrivano in pochi secondi anche i suoi giochi che mancavano.
+- Correzioni: in Games l'ordine per giocatori segue sempre i numeri mostrati, anche mentre arrivano le letture; in Genres "Open to new games" non premia più i generi dove quasi tutti i giocatori stanno in tre giochi; Charts parte dai primi 50 giochi, con il resto a richiesta, e si aggiorna con molti meno dati; in Creators sul telefono si legge il gioco principale.
 
 ## Idee
 
@@ -26,7 +27,7 @@
 - Dal 14 gennaio 2027 gli ID dei giochi nuovi non saranno più in ordine di creazione. Il codice non usa quell'ordine: non aggiungere funzioni che ci contano. Fonte: devforum.roblox.com/t/5038569
 - L'aggiornamento automatico e i suoni non sono ancora stati provati da noi su Windows.
 - Live: quando le letture arrivano a ondate, i minuti in mezzo sono fermi.
-- Launches: i "successi" sono i giochi sopra 1.000 giocatori all'ultima lettura, quindi il confronto cambia con l'ora e, al primo avvio, mentre le letture del catalogo si aggiornano. Provato il 26 dicembre 2026: 14 giorni e 320k visite passano dal 12% all'1% in un quarto d'ora. Da rendere più stabile, per esempio con la media dei giocatori degli ultimi giorni invece dell'ultima lettura.
+- Launches: i "successi" sono i giochi sopra 1.000 giocatori all'ultima lettura, quindi il confronto cambia con l'ora e, al primo avvio, mentre le letture del catalogo si aggiornano. Provato il 26 dicembre 2026: 14 giorni e 320k visite passano dal 12% all'1% in un quarto d'ora. Il 27 dicembre di nuovo: dal 12% al 2% circa al primo avvio. Da rendere più stabile, per esempio con la media dei giocatori degli ultimi giorni invece dell'ultima lettura.
 
 ## Scartate da Andrea
 

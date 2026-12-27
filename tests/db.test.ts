@@ -196,7 +196,7 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
   it("salva le classifiche nell'ordine di Roblox e impara parole dai nomi", async () => {
     await enqueueFound(db, [{ id: 30, placeId: 1, name: "Pizza Tycoon" }, { id: 31, placeId: 2, name: "Pizza Obby" }], "explore");
     await saveCharts(db, [{ id: "top-earning", name: "Top Earning", ids: [31, 30, 1] }]);
-    expect((await chart(db, "top-earning"))!.rows.map((x) => x.id)).toEqual([31, 30, 1]); expect(await chart(db, "altro")).toBeNull();
+    expect((await chart(db, "top-earning"))!.rows.map((x) => x.id)).toEqual([31, 30, 1]); const first = (await chart(db, "top-earning", 2))!; expect([first.total, first.rows.map((x) => x.id)]).toEqual([3, [31, 30]]); expect(await chart(db, "altro")).toBeNull();
     expect((await db.query<{ seen: number }>("SELECT seen FROM search_words WHERE word='pizza'"))[0]!.seen).toBe(2);
     expect((await home(db)).top.length).toBeGreaterThan(2);
   });

@@ -2,8 +2,9 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { api } from "@/lib/api-client";
-import { fmtAgo, fmtCompact } from "@/lib/format";
+import { fmtAgo, fmtCompact, fmtInt } from "@/lib/format";
 import { sound } from "@/lib/sound";
 import type { ChartList } from "@/lib/types";
 import { StarButton } from "./fx";
@@ -13,11 +14,15 @@ const NOTE: Record<string, string> = {
   "top-earning": "The real Roblox order by Robux spent in the last 7 days, on all devices. Roblox does not publish the amounts: our estimates come from this order and from what Roblox says its top creators earn.",
   "top-playing-now": "The games with the most players according to Roblox.",
 };
+/** Top Earning ha quasi 500 giochi: si parte dai primi, il resto arriva a richiesta. */
+const SHOWN = 50, MOST = 1000;
 export function Charts() {
+  const [full, setFull] = useState<string | null>(null);
   const lists = useQuery({ queryKey: ["charts"], queryFn: () => api<{ lists: { id: string; name: string }[] }>("/api/charts"), refetchInterval: (q) => (q.state.data?.lists.length ? false : 5000) });
   const all = lists.data?.lists ?? [], first = all.find((l) => l.id === "top-earning") ?? all[0];
   const id = useSearchParams().get("id") ?? first?.id;
-  const c = useQuery({ queryKey: ["chart", id], enabled: !!id, placeholderData: keepPreviousData, refetchInterval: 60_000, queryFn: () => api<ChartList>(`/api/charts?id=${encodeURIComponent(id!)}`) });
+  const limit = id && full === id ? MOST : SHOWN;
+  const c = useQuery({ queryKey: ["chart", id, limit], enabled: !!id, placeholderData: keepPreviousData, refetchInterval: 60_000, queryFn: () => api<ChartList>(`/api/charts?id=${encodeURIComponent(id!)}&limit=${limit}`) });
   return (
     <main className="px-4 py-6 lg:px-7">
       <h1 className="text-[24px] font-semibold tracking-tight">Roblox charts</h1>
@@ -39,7 +44,8 @@ export function Charts() {
                   <tr key={r.id} className="relative"><td className="num !pr-0 text-right font-semibold">{r.rank}</td><td className="!px-0 text-center"><StarButton g={r} /></td><td className="w-full max-w-0"><GameName g={r} /></td><td className="text-right text-[15px] font-semibold"><Playing g={r} /></td><td className="text-right"><Delta v={r.delta} from={r.deltaFrom} /></td>
                     <td className="hidden md:table-cell"><Spark data={r.spark} /></td><td className="hidden text-right sm:table-cell"><Revenue rev={r.rev} /></td><td className="num hidden text-right xl:table-cell">{fmtCompact(r.visitsDay)}</td><td className="num hidden text-right md:table-cell">{r.like === null ? "–" : `${Math.round(r.like)}%`}</td></tr>
                 )) ?? Array.from({ length: 12 }, (_, i) => <tr key={i}><td colSpan={9}><span className="skeleton block h-9" /></td></tr>)}</tbody>
-              </table></div>
+              </table>
+                {c.data && c.data.id === id && c.data.total > SHOWN && <button type="button" className="w-full border-t border-line p-3 text-[13px] text-soft hover:text-ink" disabled={c.isPlaceholderData} onClick={() => { sound.play("open"); setFull(limit === MOST ? null : id); }}>{c.isPlaceholderData ? "Loading" : limit === MOST ? "Show fewer" : `Show all ${fmtInt(c.data.total)} games`}</button>}</div>
             )}
           </section>
         </div>
