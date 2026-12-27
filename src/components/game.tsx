@@ -11,6 +11,7 @@ import { launchAge } from "@/lib/launch";
 import { useLive } from "@/lib/live-store";
 import { ageInDays, basket, BASIS_LABEL, CONVERSION, CREATOR_PAYOUT_DAY, DEFAULT_BASKET, DEV_SHARE, DEVEX_RATE, earnedSinceRelease, earningAtRank, formatFactor, RECENT_DAYS } from "@/lib/revenue";
 import { sound } from "@/lib/sound";
+import { creatorHref } from "@/lib/studio";
 import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type GameDetail, type Series, type Timeframe } from "@/lib/types";
 import { Backdrop, StarButton, Tilt } from "./fx";
 import { PassCheckPanel } from "./pass-check";
@@ -47,7 +48,7 @@ export function Game({ id }: { id: number }) {
       <header className="relative isolate flex flex-wrap items-center gap-4">
         <Backdrop src={g.icon} /><Tilt><GameIcon g={g} size={84} /></Tilt>
         <div className="min-w-0 flex-1 basis-60"><h1 className="text-[24px] font-semibold leading-tight tracking-tight">{g.name}</h1>
-          <p className="mt-1 text-soft">by {g.creator ? <Link href={`/games?q=${encodeURIComponent(g.creator)}`} className="text-ink underline decoration-line underline-offset-3 hover:decoration-ink">{g.creator}</Link> : "creator not read yet"}
+          <p className="mt-1 text-soft">by {g.creator ? <Link href={g.by ? creatorHref(g.by) : `/games?q=${encodeURIComponent(g.creator)}`} className="text-ink underline decoration-line underline-offset-3 hover:decoration-ink">{g.creator}</Link> : "creator not read yet"}
             {[g.genre, g.sub, g.price ? `${fmtInt(g.price)} Robux to play` : null].filter(Boolean).map((x) => <span key={x}>, {x}</span>)}</p></div>
         <StarButton g={g} label />
         <Link href={`/compare?ids=${g.id}`} className="ctl inline-flex items-center gap-2"><Scale className="size-4" aria-hidden="true" />Compare</Link>

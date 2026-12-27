@@ -5,9 +5,10 @@ import { TF } from "../lib/timeframes.ts";
 import { placeFromLink } from "../lib/roblox-link.ts";
 import type { Basis } from "../lib/revenue.ts";
 import { MIN_PLAYERS, MIN_KNOWN_GROWTH, MIN_STARTED, MIN_THEME_GAMES, STARTED_VISITS, successScore, themeScores, type Parts } from "../lib/success.ts";
+import { parseKey, type CreatorKey } from "../lib/studio.ts";
 import { HIT_PLAYERS, READ_DAYS } from "../lib/launch.ts";
 import { KINDS, kindOf, middle, MIN_PASS_GAMES, MIN_SHOPS, MISSING_SHARE, PASS_SIZES, priceStats, shopOffers, whereIs, type KindKey, type Offer } from "../lib/passes.ts";
-import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Launches, type Overview, type PassCheck, type PassKindRow, type PassKindUsual, type PassPrices, type Point, type Series, type Timeframe, type ThemeRow, type Trending, type TrendRow } from "../lib/types.ts";
+import { TIMEFRAMES, type Activity, type ActivityRow, type ChartList, type CreatorPage, type CreatorProfile, type ExplorerPage, type ExplorerRow, type GameDetail, type GameEvent, type GameItems, type GenreRow, type ItemChange, type MapGame, type ShopItem, type Home, type Launches, type Overview, type PassCheck, type PassKindRow, type PassKindUsual, type PassPrices, type Point, type Series, type Timeframe, type ThemeRow, type Trending, type TrendRow } from "../lib/types.ts";
 
 export const explorerParams = z.object({
   q: z.string().trim().max(80).default(""),
@@ -48,7 +49,7 @@ const UPD_SQL = {
 };
 const FMT_SQL = { s: "u.max_players <= 10", m: "u.max_players BETWEEN 11 AND 30", l: "u.max_players > 30" };
 
-const COLS = `u.universe_id, u.root_place_id, u.name, u.creator_name, u.icon_url, u.genre, u.genre_l2, u.max_players, u.price, u.favorites, u.created_at, u.updated_at,
+const COLS = `u.universe_id, u.root_place_id, u.name, u.creator_name, u.creator_type, u.creator_id, u.icon_url, u.genre, u.genre_l2, u.max_players, u.price, u.favorites, u.created_at, u.updated_at,
   s.playing, s.visits, s.visits_day, s.last_sync_at, s.first_sample_at, s.like_ratio, s.avg24, s.peak_all, s.peak_at, k.players AS k_players, k.at_least, k.since::text AS k_since, k.until::text AS k_until, k.source AS k_source, k.url AS k_url, s.rev_low, s.rev_mid, s.rev_high, s.rev_conf, s.rev_factor, s.earned_low, s.earned_mid, s.earned_high, s.earned_pace, s.earned_day, p.median,
   CASE WHEN s.playing IS NULL THEN 'unknown' WHEN ${DEAD} THEN 'dead' WHEN ${DORMANT} THEN 'dormant' WHEN s.playing=0 THEN 'zero' ELSE 'live' END AS activity`;
 const FROM = "FROM universe_stats s JOIN universes u USING (universe_id) LEFT JOIN stores p USING (universe_id) LEFT JOIN known_peaks k USING (universe_id)";
@@ -69,6 +70,7 @@ function peakOf(r: Record<string, unknown>): Pick<ExplorerRow, "peak" | "peakSee
 function toRow(r: Record<string, unknown>): ExplorerRow {
   return {
     id: Number(r.universe_id), placeId: num(r.root_place_id), name: text(r.name) ?? `Game ${r.universe_id}`, creator: text(r.creator_name),
+    by: r.creator_type && r.creator_id !== null ? { type: r.creator_type as CreatorKey["type"], id: Number(r.creator_id) } : null,
     icon: text(r.icon_url), genre: text(r.genre), sub: text(r.genre_l2), maxPlayers: num(r.max_players), price: num(r.price), favorites: num(r.favorites),
     createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), firstSampleAt: iso(r.first_sample_at), lastSyncAt: iso(r.last_sync_at),
     playing: num(r.playing), visits: num(r.visits), visitsDay: num(r.visits_day), like: num(r.like_ratio), avg24: num(r.avg24), ...peakOf(r),
@@ -332,6 +334,29 @@ export async function creators(db: Db, p: z.infer<typeof creatorParams>): Promis
     rows: rows.map((r) => ({ id: Number(r.creator_id), type: r.creator_type as "User" | "Group", name: String(r.name), games: Number(r.games), playing: Number(r.playing), visitsDay: Number(r.visits),
       rev: { low: Number(r.low), mid: Number(r.mid), high: Number(r.high) }, top: { id: Number(r.top), name: text(r.top_name) ?? `Game ${r.top}`, icon: text(r.top_icon) } })),
   };
+}
+
+export const profileKeys = z.string().max(80).transform((s, ctx) => {
+  const keys = s.split(",").map(parseKey);
+  if (keys.length > 2 || keys.some((k) => !k)) { ctx.addIssue({ code: "custom", message: "creator" }); return z.NEVER; }
+  return keys as CreatorKey[];
+});
+/** Tutti i giochi letti di un creator, dal più giocato. Null se non ne abbiamo nessuno. */
+export async function creatorProfile(db: Db, { type, id }: CreatorKey): Promise<CreatorProfile | null> {
+  const [rows, state, place] = await Promise.all([
+    db.query(`SELECT ${COLS}, ${deltaCols("24h")} ${FROM} WHERE u.gone_at IS NULL AND s.playing IS NOT NULL AND u.creator_type=$1::text AND u.creator_id=$2::bigint ORDER BY s.playing DESC, s.visits DESC NULLS LAST, u.universe_id LIMIT 1000`, [type, id]),
+    // Preso in carico da meno di mezzo minuto vuol dire che la risposta di Roblox sta arrivando.
+    db.query<{ waiting: number; checking: boolean | null }>(
+      `SELECT (SELECT count(*)::int FROM universes u JOIN universe_stats s USING (universe_id) WHERE u.gone_at IS NULL AND s.playing IS NULL AND u.creator_type=$1::text AND u.creator_id=$2::bigint) AS waiting,
+         (SELECT next_at <= now() OR next_at > now() + interval '14 days' - interval '30 seconds' FROM discovery_queue WHERE kind=$1::text AND key=$2::bigint) AS checking`, [type, id]),
+    db.query<{ place: number; of: number }>(
+      `WITH c AS (SELECT u.creator_type AS t, u.creator_id AS i, sum(s.playing) AS n FROM universes u JOIN universe_stats s USING (universe_id)
+         WHERE u.gone_at IS NULL AND s.playing IS NOT NULL AND u.creator_id IS NOT NULL AND u.creator_name IS NOT NULL GROUP BY 1, 2)
+       SELECT count(*) FILTER (WHERE n > (SELECT n FROM c WHERE t=$1::text AND i=$2::bigint))::int + 1 AS place, count(*)::int AS of FROM c`, [type, id]),
+  ]);
+  if (!rows.length) return null;
+  const games = rows.map(toRow);
+  return { type, id, name: games.find((g) => g.creator)?.creator ?? `${type} ${id}`, place: Number(place[0]!.place), of: Number(place[0]!.of), waiting: Number(state[0]!.waiting), checking: state[0]!.checking === true, games };
 }
 
 /** Cosa è successo ai giochi indicati negli ultimi 14 giorni: aggiornamenti, boom, cambi di nome e di listino. */

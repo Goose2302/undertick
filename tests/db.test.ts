@@ -5,12 +5,12 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/server/db";
-import { claimDue, enqueueFound, enqueueUniverses, fillEarned, ingestBatch, saveStores } from "@/server/ingest/ingest";
+import { askCreator, claimDue, enqueueFound, enqueueUniverses, fillEarned, ingestBatch, nextCreator, saveCreatorGames, saveStores } from "@/server/ingest/ingest";
 import { nextItems, saveItems } from "@/server/ingest/items";
 import { importPast } from "@/server/ingest/past";
 import { importPeaks } from "@/server/ingest/peaks";
 import { importSeed, saveCharts } from "@/server/ingest/seed";
-import { activity, chart, creatorParams, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, launches, overview, peerBenchmark, series, trending, trendingParams } from "@/server/queries";
+import { activity, chart, creatorParams, creatorProfile, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, launches, overview, peerBenchmark, profileKeys, series, trending, trendingParams } from "@/server/queries";
 import type { GameSnapshot } from "@/server/sources/types";
 
 /** Gira su PGlite in memoria. Con TEST_DATABASE_URL gira anche su Postgres/Timescale (database vuoto). */
@@ -167,6 +167,24 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     await db.query("UPDATE universes SET name='Gioco 1' WHERE universe_id=1");
   });
 
+  it("la scheda di un creator ha tutti i suoi giochi, e aprirla lo mette in cima alla fila", async () => {
+    const all = await explorer(db, P()), five = { type: "User", id: 5 } as const, row = (await creators(db, creatorParams.parse({}))).rows[0]!;
+    await db.query("INSERT INTO discovery_queue (kind, key, next_at) VALUES ('Group', 99, now() - interval '300 days'), ('User', 5, now() - interval '1 day') ON CONFLICT (kind, key) DO UPDATE SET next_at=EXCLUDED.next_at");
+    const p = (await creatorProfile(db, five))!;
+    expect(p).toMatchObject({ name: "autore", place: 1, checking: true, waiting: 0 }); expect(p.games.map((g) => g.id)).toEqual(all.rows.map((g) => g.id)); expect(p.games[0]!.by).toEqual(five);
+    expect(p.games.reduce((n, g) => n + (g.playing ?? 0), 0)).toBe(row.playing);
+    await askCreator(db, "User", 5); await askCreator(db, "User", 777);
+    expect(await nextCreator(db)).toEqual({ ...five, asked: true }); // davanti a chi aspetta da 300 giorni
+    expect(await nextCreator(db)).toEqual({ type: "Group", id: 99, asked: false });
+    expect(await creatorProfile(db, { type: "User", id: 777 })).toBeNull(); expect(await db.query("SELECT 1 FROM discovery_queue WHERE key=777")).toEqual([]);
+    await askCreator(db, "User", 5); expect((await db.query<{ old: boolean }>("SELECT next_at < now() AS old FROM discovery_queue WHERE kind='User' AND key=5"))[0]!.old).toBe(false); // appena letto: non si richiede
+    // I giochi trovati sono suoi da subito e si leggono per primi, quelli già letti non cambiano turno né creator.
+    await saveCreatorGames(db, { ...five, asked: true }, [{ id: 501, placeId: 5010, name: "Nuovo" }, { id: 1, placeId: 10, name: "Gioco 1" }]);
+    expect((await creatorProfile(db, five))!).toMatchObject({ waiting: 1 }); expect(await claimDue(db, 1, true)).toEqual([501]);
+    await db.query("DELETE FROM universes WHERE universe_id=501");
+    expect(profileKeys.parse("User:5,Group:1")).toEqual([five, { type: "Group", id: 1 }]);
+    for (const bad of ["", "User:5,", "User:1,User:2,User:3", "5"]) expect(() => profileKeys.parse(bad)).toThrow();
+  });
   it("confronta con l'ultima lettura disponibile finché non ci sono 24 ore, e mai sotto i 50 giocatori", async () => {
     await enqueueUniverses(db, [20, 21], "manual");
     await ingestBatch(db, [20, 21], [snap(20, 1000), snap(21, 10)], new Date(now - 2 * HOUR));

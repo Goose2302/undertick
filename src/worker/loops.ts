@@ -1,6 +1,6 @@
 import type { Db } from "../server/db.ts";
 import type { CatalogSource } from "../server/sources/types.ts";
-import { claimDue, enqueueFound, fillEarned, ingestBatch, saveStores } from "../server/ingest/ingest.ts";
+import { claimDue, enqueueFound, fillEarned, ingestBatch, nextCreator, saveCreatorGames, saveStores } from "../server/ingest/ingest.ts";
 import { nextItems, readItems } from "../server/ingest/items.ts";
 import { importPast } from "../server/ingest/past.ts";
 import { importPeaks } from "../server/ingest/peaks.ts";
@@ -62,12 +62,9 @@ export function startWorker(db: Db, source: CatalogSource): () => Promise<void> 
   };
 
   const creators = async () => {
-    const next = (await db.query<{ kind: "User" | "Group"; key: number }>(
-      `UPDATE discovery_queue q SET next_at = now() + interval '14 days'
-       FROM (SELECT kind, key FROM discovery_queue WHERE next_at <= now() ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED) d
-       WHERE q.kind=d.kind AND q.key=d.key RETURNING q.kind, q.key`))[0];
+    const next = await nextCreator(db);
     if (!next) return 30_000;
-    await enqueueFound(db, await source.gamesByCreator(next.kind, Number(next.key)), "creator");
+    await saveCreatorGames(db, next, await source.gamesByCreator(next.type, next.id));
     return 0;
   };
 

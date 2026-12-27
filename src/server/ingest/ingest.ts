@@ -40,6 +40,28 @@ export async function enqueueFound(q: Queryable, games: FoundGame[], via: string
   return added.length;
 }
 
+/** Chi apre la scheda di un creator passa davanti nella fila: così il suo elenco di giochi arriva subito, senza richieste in più verso Roblox. Vale solo per chi è già in catalogo. */
+export async function askCreator(q: Queryable, type: "User" | "Group", id: number): Promise<void> {
+  await q.query(
+    `INSERT INTO discovery_queue AS d (kind, key, next_at) SELECT $1::text, $2::bigint, 'epoch'::timestamptz WHERE EXISTS (SELECT 1 FROM universes WHERE creator_type=$1::text AND creator_id=$2::bigint)
+     ON CONFLICT (kind, key) DO UPDATE SET next_at='epoch' WHERE d.next_at <= now() AND d.next_at > 'epoch'`, [type, id]);
+}
+/** Il prossimo creator di cui leggere l'elenco dei giochi. `asked` se qualcuno sta guardando la sua scheda. */
+export async function nextCreator(q: Queryable): Promise<{ type: "User" | "Group"; id: number; asked: boolean } | null> {
+  const r = (await q.query<{ kind: "User" | "Group"; key: number; asked: boolean }>(
+    `UPDATE discovery_queue q SET next_at = now() + interval '14 days'
+     FROM (SELECT kind, key, next_at FROM discovery_queue WHERE next_at <= now() ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED) d
+     WHERE q.kind=d.kind AND q.key=d.key RETURNING q.kind, q.key, d.next_at = 'epoch' AS asked`))[0];
+  return r ? { type: r.kind, id: Number(r.key), asked: r.asked } : null;
+}
+/** I giochi dell'elenco di un creator sono suoi già prima della prima lettura. Se qualcuno li aspetta si leggono per primi. */
+export async function saveCreatorGames(q: Queryable, c: { type: "User" | "Group"; id: number; asked: boolean }, games: FoundGame[]): Promise<number> {
+  const added = await enqueueFound(q, games, "creator"), ids = JSON.stringify(games.map((g) => g.id));
+  await q.query("UPDATE universes SET creator_type=$2, creator_id=$3 WHERE creator_id IS NULL AND universe_id IN (SELECT x::bigint FROM jsonb_array_elements_text($1::jsonb) x)", [ids, c.type, c.id]);
+  if (c.asked) await q.query("UPDATE universe_stats SET next_poll_at='epoch' WHERE last_sync_at IS NULL AND universe_id IN (SELECT x::bigint FROM jsonb_array_elements_text($1::jsonb) x)", [ids]);
+  return added;
+}
+
 /** Le parole nei nomi dei giochi trovati diventano le prossime ricerche: così il catalogo si allarga da solo. */
 export async function learnWords(q: Queryable, ids: number[]): Promise<void> {
   await q.query(

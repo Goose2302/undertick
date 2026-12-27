@@ -3,6 +3,7 @@
 ## In attesa del sì
 
 - 2.416 giochi in più nel catalogo (57.291 in tutto).
+- Scheda di ogni creator (da Creators, dalla ricerca o dal nome nella scheda di un gioco): giocatori, revenue e totale guadagnato stimati, tutti i giochi per data e visite, quanti sono arrivati a 100k, 1M o più visite, quanto pesa il gioco più grande e cosa costruisce, con il confronto fra due creator. Aprendola arrivano in pochi secondi anche i suoi giochi che mancavano.
 
 ## Idee
 
@@ -10,7 +11,8 @@
 - Launches in My Games: lo stesso controllo già pronto per i propri giochi appena usciti.
 - Avviso quando un gioco nella Watchlist fa un aggiornamento, con l'effetto sui giocatori dopo 24 ore.
 - Orari migliori: quando un genere ha più giocatori, per giorno e ora.
-- Confronto fra creator, come quello fra giochi.
+- Scheda creator, seguito: la curva dei giocatori di tutti i suoi giochi insieme nel tempo, quando ci sarà abbastanza storico.
+- Seguire un creator nella Watchlist, con un avviso quando pubblica un gioco nuovo.
 - Prezzi dei pass nei giochi che guadagnano di più: per ora no, perché la nostra stima delle revenue parte proprio dal prezzo dei pass e il risultato si confermerebbe da solo.
 - Lo stesso confronto dei pass anche in My Games (il riquadro è `PassCheckPanel`, basta l'id del gioco): va provato con una chiave Open Cloud vera.
 - Riconoscere più tipi di pass: nei giochi più grandi molti nomi (set, personaggi, pacchetti) restano senza tipo e non si possono confrontare.

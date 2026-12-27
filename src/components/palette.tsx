@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { api } from "@/lib/api-client";
 import { fmtPlayers } from "@/lib/format";
 import { sound } from "@/lib/sound";
+import { creatorHref } from "@/lib/studio";
 import type { CreatorPage, ExplorerPage } from "@/lib/types";
 import { GameIcon } from "./bits";
 
@@ -34,7 +35,7 @@ export function Palette() {
   const hits: Hit[] = term.length < 2 ? PAGES : [
     ...first,
     ...(games.data?.rows ?? []).map((g) => ({ key: `g${g.id}`, label: g.name, note: fmtPlayers(g.playing), href: `/games/${g.id}`, icon: g })),
-    ...(people.data?.rows ?? []).map((c) => ({ key: `c${c.type}${c.id}`, label: c.name, note: `Creator, ${c.games} ${c.games === 1 ? "game" : "games"}`, href: `/games?creator=${c.type}:${c.id}`, icon: c.top })),
+    ...(people.data?.rows ?? []).map((c) => ({ key: `c${c.type}${c.id}`, label: c.name, note: `Creator, ${c.games} ${c.games === 1 ? "game" : "games"}`, href: creatorHref(c), icon: c.top })),
     ...named.filter((p) => !first.includes(p)).slice(0, 2),
     { key: "all", label: `All results for “${term}”`, note: "Games", href: `/games?q=${enc}` },
   ];
