@@ -2,6 +2,8 @@
 
 ## In attesa del sì
 
+- 2.416 giochi in più nel catalogo (57.291 in tutto).
+
 ## Idee
 
 - Launches, seguito: la curva vera dei primi giorni di un singolo gioco sopra la fascia, quando avremo abbastanza letture nostre (oggi ogni gioco è un punto solo).
