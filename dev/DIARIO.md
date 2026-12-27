@@ -2,10 +2,6 @@
 
 ## In attesa del sì
 
-- 2.416 giochi in più nel catalogo (57.291 in tutto).
-- Scheda di ogni creator (da Creators, dalla ricerca o dal nome nella scheda di un gioco): giocatori, revenue e totale guadagnato stimati, tutti i giochi per data e visite, quanti sono arrivati a 100k, 1M o più visite, quanto pesa il gioco più grande e cosa costruisce, con il confronto fra due creator. Aprendola arrivano in pochi secondi anche i suoi giochi che mancavano.
-- Correzioni: in Games l'ordine per giocatori segue sempre i numeri mostrati, anche mentre arrivano le letture; in Genres "Open to new games" non premia più i generi dove quasi tutti i giocatori stanno in tre giochi; Charts parte dai primi 50 giochi, con il resto a richiesta, e si aggiorna con molti meno dati; in Creators sul telefono si legge il gioco principale.
-
 ## Idee
 
 - Launches, seguito: la curva vera dei primi giorni di un singolo gioco sopra la fascia, quando avremo abbastanza letture nostre (oggi ogni gioco è un punto solo).
@@ -35,6 +31,7 @@
 
 ## Pubblicate
 
+- 0.12.0: scheda di ogni creator, con tutti i suoi giochi, le stime, i traguardi di visite e il confronto fra due creator; 2.416 giochi in più (57.291 in tutto); Games ordinato sempre sui numeri mostrati; "Open to new games" senza i generi dominati da tre giochi; Charts parte dai primi 50 giochi; righe di Creators più chiare sul telefono.
 - 0.11.0: pagina Launches, come partono i giochi nuovi nei primi 90 giorni, con il controllo del proprio gioco e il pulsante "Launch check" nelle schede; ricerca rapida che trova anche le pagine; Overview che dice di quando è l'ultima lettura e non accavalla i totali; testi tagliati corretti in Map e Trending.
 - 0.10.0: dati di prima di Undertick nei grafici da 7 giorni ad All (visite medie dall'uscita, letture vecchie di giocatori e record, sempre con la fonte), anche in Compare; All earned più stabile, con la media del guadagno al giorno invece della posizione di oggi in Top Earning.
 - 0.9.0: All earned, quanto ha guadagnato ogni gioco dall'uscita, stimato dalle visite vere (scheda, Games anche come ordine, Compare, CSV); 3.143 giochi in più (54.875 in tutto).
