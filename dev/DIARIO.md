@@ -2,11 +2,7 @@
 
 ## In attesa del sì
 
-- 2.449 giochi in più nel catalogo (59.740 in tutto).
-- Pagina Names: scrivi il nome che hai in mente e vedi se un gioco lo usa già, quali giochi grandi hanno un nome simile e quali parole hanno più spesso i giochi nuovi riusciti.
-- Sul telefono: "More" si accende quando sei in una delle sue pagine, Charts mostra subito quale classifica è aperta, il nome del gioco non esce più dal grafico di Launches.
-- Overview e Games più ordinati sul computer: nomi per intero in "Highest estimated revenue" e nei generi, filtri di Games su una riga sola.
-- Pulsanti secondari ("Show all", chiudi, togli) nel grigio previsto invece che bianchi.
+Niente per ora.
 
 ## Idee
 
@@ -43,6 +39,7 @@
 
 ## Pubblicate
 
+- 0.13.0: pagina Names, per vedere se un nome è già usato, quali giochi grandi gli somigliano e quali parole hanno più spesso i giochi nuovi riusciti; 2.449 giochi in più (59.740 in tutto); sul telefono "More" acceso nelle sue pagine, classifica aperta sempre visibile in Charts, nome del gioco intero nel grafico di Launches; nomi interi in Overview, filtri di Games su una riga, pulsanti secondari in grigio.
 - 0.12.0: scheda di ogni creator, con tutti i suoi giochi, le stime, i traguardi di visite e il confronto fra due creator; 2.416 giochi in più (57.291 in tutto); Games ordinato sempre sui numeri mostrati; "Open to new games" senza i generi dominati da tre giochi; Charts parte dai primi 50 giochi; righe di Creators più chiare sul telefono.
 - 0.11.0: pagina Launches, come partono i giochi nuovi nei primi 90 giorni, con il controllo del proprio gioco e il pulsante "Launch check" nelle schede; ricerca rapida che trova anche le pagine; Overview che dice di quando è l'ultima lettura e non accavalla i totali; testi tagliati corretti in Map e Trending.
 - 0.10.0: dati di prima di Undertick nei grafici da 7 giorni ad All (visite medie dall'uscita, letture vecchie di giocatori e record, sempre con la fonte), anche in Compare; All earned più stabile, con la media del guadagno al giorno invece della posizione di oggi in Top Earning.
