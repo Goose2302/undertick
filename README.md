@@ -25,6 +25,7 @@ Data lives in `.undertick` in your user folder, so replacing the program with a 
 | Map | the 120 biggest games by players, estimated revenue or visits, colored by change |
 | Genres | demand, competition and how many players are in games released in the last 12 months |
 | Launches | total visits of games in their first 90 days next to those of games the same age that have 1,000+ players, with a check for your own numbers (`src/lib/launch.ts`) |
+| Names | whether a name is already used in the catalog, the biggest games with a similar one, and which words appear in the names of new games that made it (`src/lib/names.ts`) |
 | Pass prices | what game passes cost by genre and by kind of pass, and where a price of yours falls. The kind is read from the name of the pass (`src/lib/passes.ts`). The page of a game compares each of its passes with similar games and lists the kinds it does not sell |
 | Compare | up to four games side by side |
 | Calculator | the revenue model below, with your own numbers |

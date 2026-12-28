@@ -89,6 +89,11 @@ export interface PassCheck {
 export interface LaunchHit { id: number; name: string; icon: string | null; genre: string | null; sub: string | null; playing: number; age: number; visits: number; lastSyncAt: string }
 /** `rest`: età e visite degli altri giochi della stessa età con almeno 100.000 visite. */
 export interface Launches { hits: LaunchHit[]; rest: [age: number, visits: number][] }
+/** Una parola nei nomi: `games` in tutto il catalogo, `started` e `hits` come in ThemeRow. */
+export interface NameWord { word: string; games: number; started: number; hits: number }
+export interface NameWords { games: number; started: number; hits: number; words: (NameWord & { top: { id: number; name: string; icon: string | null }[] })[] }
+/** I giochi con lo stesso nome e con uno simile: i primi per giocatori e quanti sono in tutto. */
+export interface NameCheck { same: ExplorerRow[]; sameTotal: number; close: ExplorerRow[]; closeTotal: number; words: NameWord[] }
 export interface Trending { rows: TrendRow[]; pool: number; matching: number; themes: ThemeRow[] }
 export interface ChartList { id: string; name: string; at: string; total: number; rows: (ExplorerRow & { rank: number })[] }
 

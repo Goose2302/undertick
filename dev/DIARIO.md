@@ -3,6 +3,7 @@
 ## In attesa del sì
 
 - 2.449 giochi in più nel catalogo (59.740 in tutto).
+- Pagina Names: scrivi il nome che hai in mente e vedi se un gioco lo usa già, quali giochi grandi hanno un nome simile e quali parole hanno più spesso i giochi nuovi riusciti.
 
 ## Idee
 
@@ -16,6 +17,7 @@
 - Lo stesso confronto dei pass anche in My Games (il riquadro è `PassCheckPanel`, basta l'id del gioco): va provato con una chiave Open Cloud vera.
 - Riconoscere più tipi di pass: nei giochi più grandi molti nomi (set, personaggi, pacchetti) restano senza tipo e non si possono confrontare.
 - Eventi ufficiali di Roblox segnati sui grafici e in Trending: durante un evento i giochi partner salgono per l'evento, non per il tema. Il primo è Giftsplosion, dal 17 al 31 dicembre 2026, con 29 giochi partner.
+- Names, seguito: coppie di parole ("tower defense") oltre alle parole singole, un filtro per genere, e le parole che crescono di settimana in settimana quando avremo abbastanza storico.
 
 ## Da migliorare
 
@@ -26,6 +28,7 @@
 - L'aggiornamento automatico e i suoni non sono ancora stati provati da noi su Windows.
 - Live: quando le letture arrivano a ondate, i minuti in mezzo sono fermi.
 - Launches: i "successi" sono i giochi sopra 1.000 giocatori all'ultima lettura, quindi il confronto cambia con l'ora e, al primo avvio, mentre le letture del catalogo si aggiornano. Provato il 26 dicembre 2026: 14 giorni e 320k visite passano dal 12% all'1% in un quarto d'ora. Il 27 dicembre di nuovo: dal 12% al 2% circa al primo avvio. Da rendere più stabile, per esempio con la media dei giocatori degli ultimi giorni invece dell'ultima lettura.
+- Names: i successi sono i giochi sopra 1.000 giocatori all'ultima lettura, come in Launches, quindi le percentuali cambiano un po' con l'ora. Una parola si colora solo con uno scarto netto (`against` in `src/lib/names.ts`).
 
 ## Scartate da Andrea
 

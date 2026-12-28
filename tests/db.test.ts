@@ -11,6 +11,7 @@ import { importPast } from "@/server/ingest/past";
 import { importPeaks } from "@/server/ingest/peaks";
 import { importSeed, saveCharts } from "@/server/ingest/seed";
 import { activity, chart, creatorParams, creatorProfile, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, launches, overview, peerBenchmark, profileKeys, series, trending, trendingParams } from "@/server/queries";
+import { nameCheck, nameParams, nameWords } from "@/server/names";
 import type { GameSnapshot } from "@/server/sources/types";
 
 /** Gira su PGlite in memoria. Con TEST_DATABASE_URL gira anche su Postgres/Timescale (database vuoto). */
@@ -154,6 +155,17 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(l.hits.map((g) => g.id)).toEqual([884, 885, 880]); expect(l.hits.map((g) => Math.round(g.age))).toEqual([120, 5, 10]); expect(l.hits[2]).toMatchObject({ playing: 1000, visits: 700, name: "Gioco 880", genre: "RPG" });
     expect(l.rest).toEqual([[20, 100_000]]);
     await db.query("DELETE FROM universes WHERE universe_id BETWEEN 880 AND 886");
+  });
+  it("cerca un nome fra i giochi veri, senza quelli spariti", async () => {
+    const ago = (d: number) => new Date(now - d * DAY).toISOString(), ids = Array.from({ length: 33 }, (_, i) => 850 + i);
+    await enqueueUniverses(db, ids, "manual");
+    await ingestBatch(db, [], ids.map((id, i) => snap(id, i < 3 ? 1000 + i : 5, { name: `[UPD] Vulcano ${i}`, createdAt: ago(i === 32 ? 100 : 10), visits: i === 31 ? 99_999 : 100_000 })), new Date(now));
+    await db.query("UPDATE universes SET gone_at=now() WHERE universe_id=850");
+    const w = await nameWords(db); expect(w.words.find((x) => x.word === "vulcano")).toMatchObject({ games: 32, started: 30, hits: 2 }); expect(w.words.find((x) => x.word === "vulcano")!.top.map((g) => g.id)).toEqual([852, 851, 853]);
+    const c = await nameCheck(db, nameParams.parse({ name: " vulcano 2 " })); expect(c).toMatchObject({ sameTotal: 1 }); expect(c.same[0]).toMatchObject({ id: 852, playing: 1002 }); expect(c.words.map((x) => x.word)).toEqual(["vulcano", "2"]);
+    expect((await nameCheck(db, nameParams.parse({ name: "vulcano 0" }))).sameTotal).toBe(0);
+    for (const name of ["", "  ", "x".repeat(81)]) expect(() => nameParams.parse({ name })).toThrow();
+    await db.query("DELETE FROM universes WHERE universe_id BETWEEN 850 AND 882");
   });
   it("riunisce le attività, somma i creator ed esporta senza formule", async () => {
     expect((await activity(db, [4])).filter((a) => a.item).map((a) => a.kind).sort()).toEqual(["gone", "new", "price"]);
