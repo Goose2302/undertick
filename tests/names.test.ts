@@ -22,6 +22,7 @@ test("trova chi ha il nome e chi gli somiglia, con le parole rare che pesano di 
   expect(matchName(ix, "fish simulators")).toMatchObject({ same: [3, 2], sameTotal: 2, close: [], closeTotal: 0 });
   expect(matchName(ix, "Volcano Simulator").close).toEqual([]); // "simulator" da sola non basta
   const m = matchName(ix, "Fish Simulator World"); expect(m.sameTotal).toBe(0); expect(m.close).toEqual([3, 2]); expect(m.words.map((w) => [w.word, w.games])).toEqual([["fish", 2], ["simulator", 202], ["world", 0]]);
+  expect(matchName(ix, "Simulators").words).toMatchObject([{ word: "simulators", games: 202 }]); // la parola resta come l'ha scritta chi cerca
   expect(matchName(ix, "🎁")).toMatchObject({ sameTotal: 0, closeTotal: 0, words: [] });
   expect(matchName(nameIndex([]), "Fish")).toMatchObject({ sameTotal: 0, closeTotal: 0 });
   expect(matchName(ix, "Fish Simulator", 1)).toMatchObject({ same: [3], sameTotal: 2 });

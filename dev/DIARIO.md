@@ -4,6 +4,9 @@
 
 - 2.449 giochi in più nel catalogo (59.740 in tutto).
 - Pagina Names: scrivi il nome che hai in mente e vedi se un gioco lo usa già, quali giochi grandi hanno un nome simile e quali parole hanno più spesso i giochi nuovi riusciti.
+- Sul telefono: "More" si accende quando sei in una delle sue pagine, Charts mostra subito quale classifica è aperta, il nome del gioco non esce più dal grafico di Launches.
+- Overview e Games più ordinati sul computer: nomi per intero in "Highest estimated revenue" e nei generi, filtri di Games su una riga sola.
+- Pulsanti secondari ("Show all", chiudi, togli) nel grigio previsto invece che bianchi.
 
 ## Idee
 
@@ -28,6 +31,8 @@
 - L'aggiornamento automatico e i suoni non sono ancora stati provati da noi su Windows.
 - Live: quando le letture arrivano a ondate, i minuti in mezzo sono fermi.
 - Launches: i "successi" sono i giochi sopra 1.000 giocatori all'ultima lettura, quindi il confronto cambia con l'ora e, al primo avvio, mentre le letture del catalogo si aggiornano. Provato il 26 dicembre 2026: 14 giorni e 320k visite passano dal 12% all'1% in un quarto d'ora. Il 27 dicembre di nuovo: dal 12% al 2% circa al primo avvio. Da rendere più stabile, per esempio con la media dei giocatori degli ultimi giorni invece dell'ultima lettura.
+- Stili: le regole generali per `button`, `select` e `input` stanno in `@layer base`. Fuori da lì vincono sulle classi Tailwind e colori e dimensioni scritti sui pulsanti non si vedono (corretto il 28 dicembre 2026).
+- Al primo avvio la media dei successi in Names passa dal 15% all'11% in cinque minuti, mentre arrivano le letture nuove: stesso limite di Launches qui sopra.
 - Names: i successi sono i giochi sopra 1.000 giocatori all'ultima lettura, come in Launches, quindi le percentuali cambiano un po' con l'ora. Una parola si colora solo con uno scarto netto (`against` in `src/lib/names.ts`).
 
 ## Scartate da Andrea

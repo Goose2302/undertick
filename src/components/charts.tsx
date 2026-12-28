@@ -2,7 +2,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtAgo, fmtCompact, fmtInt } from "@/lib/format";
 import { sound } from "@/lib/sound";
@@ -23,13 +23,16 @@ export function Charts() {
   const id = useSearchParams().get("id") ?? first?.id;
   const limit = id && full === id ? MOST : SHOWN;
   const c = useQuery({ queryKey: ["chart", id, limit], enabled: !!id, placeholderData: keepPreviousData, refetchInterval: 60_000, queryFn: () => api<ChartList>(`/api/charts?id=${encodeURIComponent(id!)}&limit=${limit}`) });
+  // Sul telefono le classifiche stanno in una riga che scorre: quella aperta deve vedersi. Si muove solo la riga, non la pagina.
+  const nav = useRef<HTMLElement>(null), count = all.length;
+  useEffect(() => { const box = nav.current, on = box?.querySelector<HTMLElement>("[aria-current]"); if (box && on) box.scrollLeft += on.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - on.offsetWidth) / 2; }, [id, count]);
   return (
     <main className="px-4 py-6 lg:px-7">
       <h1 className="text-[24px] font-semibold tracking-tight">Roblox charts</h1>
       <p className="mt-1 text-soft">Positions from the Roblox Charts page, read every ten minutes.{c.data && ` Last read ${fmtAgo(c.data.at)}.`}</p>
       {lists.isError ? <div className="mt-5"><LoadError what="The list of charts" error={lists.error} retry={() => void lists.refetch()} /></div> : (
         <div className="mt-5 grid items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <nav aria-label="Charts" className="flex gap-2 overflow-x-auto pb-1 lg:block lg:space-y-0.5">
+          <nav ref={nav} aria-label="Charts" className="flex gap-2 overflow-x-auto pb-1 lg:block lg:space-y-0.5">
             {all.map((l) => <Link key={l.id} href={`/charts?id=${encodeURIComponent(l.id)}`} scroll={false} onClick={() => sound.play("click")} aria-current={l.id === id ? "true" : undefined}
               className="flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 text-soft hover:bg-panel hover:text-ink aria-[current=true]:bg-raise aria-[current=true]:text-ink lg:whitespace-normal">{l.name}</Link>)}
             {!lists.isPending && !all.length && <p className="text-soft">They arrive with the first reading.</p>}

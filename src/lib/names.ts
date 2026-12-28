@@ -71,7 +71,7 @@ export function matchName(ix: NameIndex, name: string, show = 6): NameMatch {
     if (shared.length && 2 * sum(shared) / (total + sum(g.words)) >= CLOSE) close.push(g);
   }
   const top = (gs: Entry[]) => gs.sort((a, b) => (b.playing ?? 0) - (a.playing ?? 0)).slice(0, show).map((g) => g.id);
-  return { sameTotal: same.length, closeTotal: close.length, same: top(same), close: top(close), words: list.map((w) => ix.words.get(w.key) ?? { word: w.label, games: 0, started: 0, hits: 0, top: [] }) };
+  return { sameTotal: same.length, closeTotal: close.length, same: top(same), close: top(close), words: list.map((w) => ({ ...(ix.words.get(w.key) ?? { games: 0, started: 0, hits: 0, top: [] }), word: w.label })) /* come l'ha scritta chi cerca, non la forma più usata */ };
 }
 
 /** Il giudizio in una riga. Conta quanto è grande chi ha già il nome: una copia vuota non toglie visibilità. */

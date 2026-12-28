@@ -85,7 +85,7 @@ function Genres({ o }: { o?: Overview }) {
         <div className="seg">{([["ccu", "Players"], ["rev", "Est. revenue"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={by === k} onClick={() => { sound.play("click"); setBy(k); }}>{l}</button>)}</div></div>
       <ul className="mt-3">
         {rows.map((g) => (
-          <li key={g.name}><Link href={`/games?genre=${encodeURIComponent(g.name)}${by === "rev" ? "&sort=revenue" : ""}`} className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_4rem] items-center gap-3 rounded-md py-1.5 hover:bg-raise" title={`${fmtInt(g.games)} games`}>
+          <li key={g.name}><Link href={`/games?genre=${encodeURIComponent(g.name)}${by === "rev" ? "&sort=revenue" : ""}`} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_3.5rem] items-center gap-3 rounded-md py-1.5 hover:bg-raise" title={`${fmtInt(g.games)} games`}>
             <span className="truncate">{g.name}</span>
             <span className="h-2"><span className="block h-full rounded-r bg-[#3a9fd4] shadow-[0_0_10px_rgb(58_159_212/.45)] transition-[width] duration-700 ease-out" style={{ width: `${Math.max(1, (g[by] / max) * 100)}%` }} /></span>
             <span className="num text-right">{by === "ccu" ? fmtCompact(g.ccu) : fmtUsd(g.rev)}</span>
@@ -97,19 +97,20 @@ function Genres({ o }: { o?: Overview }) {
 }
 
 function List({ title, href, rows, col, empty }: { title: string; href: string; rows?: ExplorerRow[]; col: "playing" | "revenue" | "delta"; empty: string }) {
+  const trend = col === "revenue" ? "2xl:table-cell" : "sm:table-cell"; // con la stima e l'intervallo i nomi restavano senza posto
   return (
     <section className="panel overflow-hidden">
       <header className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2"><h2 className="text-[16px] font-semibold">{title}</h2><Link href={href} className="shrink-0 text-[13px] text-soft underline underline-offset-3 hover:text-ink">See all</Link></header>
       {rows && !rows.length ? <p className="px-4 pb-5 text-soft">{empty}</p> : (
         <table className="data">
-          <thead><tr><th className="w-8 text-right !pr-0">#</th><th className="text-left">Game</th><th className="text-right">{col === "revenue" ? "Est. revenue per day" : "Players"}</th><th className={`text-right ${col === "revenue" ? "hidden sm:table-cell" : ""}`}>{col === "revenue" ? "Players" : "24h"}</th><th className="hidden text-left sm:table-cell">Trend</th></tr></thead>
+          <thead><tr><th className="w-8 text-right !pr-0">#</th><th className="text-left">Game</th><th className="text-right">{col === "revenue" ? "Est. revenue per day" : "Players"}</th><th className={`text-right ${col === "revenue" ? "hidden sm:table-cell" : ""}`}>{col === "revenue" ? "Players" : "24h"}</th><th className={`hidden text-left ${trend}`}>Trend</th></tr></thead>
           <tbody>
             {rows?.map((g, i) => (
               <motion.tr key={g.id} layout="position" transition={{ type: "spring", stiffness: 300, damping: 34 }} className="relative">
                 <td className="num !pr-0 text-right text-soft">{i + 1}</td><td className="w-full max-w-0"><GameName g={g} /></td>
                 <td className="text-right font-semibold">{col === "revenue" ? <Revenue rev={g.rev} /> : <Playing g={g} />}</td>
                 <td className={`text-right ${col === "revenue" ? "hidden sm:table-cell" : ""}`}>{col === "revenue" ? <Playing g={g} /> : <Delta v={g.delta} from={g.deltaFrom} />}</td>
-                <td className="hidden sm:table-cell"><Spark data={g.spark} /></td>
+                <td className={`hidden ${trend}`}><Spark data={g.spark} /></td>
               </motion.tr>
             )) ?? Array.from({ length: 10 }, (_, i) => <tr key={i}><td colSpan={5}><span className="skeleton block h-9" /></td></tr>)}
           </tbody>

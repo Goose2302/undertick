@@ -103,11 +103,11 @@ function Filters({ f, set }: { f: Filters; set: (p: Partial<Filters>) => void })
   useEffect(() => setQ(f.q), [f.q]);
   useEffect(() => { if (q === f.q) return; const t = setTimeout(() => set({ q }), 250); return () => clearTimeout(t); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = (k: keyof Filters, label: string, opts: [string, string][], cls = "") => (
-    <select aria-label={label} className={`ctl w-full sm:w-auto sm:max-w-52 ${cls}`} value={f[k]} onChange={(e) => { sound.play("click"); set({ [k]: e.target.value }); }}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+    <select aria-label={label} className={`ctl w-full sm:w-auto sm:max-w-52 xl:min-w-0 ${cls}`} value={f[k]} onChange={(e) => { sound.play("click"); set({ [k]: e.target.value }); }}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
   );
   return (
-    <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      <input type="search" className="ctl col-span-2 w-full sm:w-72" placeholder="Name, creator or ID" aria-label="Filter by name, creator or ID" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} />
+    <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap xl:flex-nowrap">
+      <input type="search" className="ctl col-span-2 w-full sm:w-72 xl:min-w-48" placeholder="Name, creator or ID" aria-label="Filter by name, creator or ID" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} />
       {sel("genre", "Genre", [["", "All genres"], ...(data?.genres ?? []).map((g) => [g.name, g.name] as [string, string])])}
       {sel("like", "Rating", [["0", "Any rating"], ["60", "Likes over 60%"], ["80", "Likes over 80%"], ["90", "Likes over 90%"]])}
       {sel("age", "Game age", [["any", "Any age"], ["new", "Released in the last 30 days"], ["30d", "1 month to 1 year"], ["1y", "1 to 3 years"], ["old", "Over 3 years"]])}

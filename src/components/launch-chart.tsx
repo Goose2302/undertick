@@ -25,6 +25,8 @@ export function LaunchChart({ hits, curve, mine }: { hits: LaunchHit[]; curve: R
     return () => { ro.disconnect(); c.dispose(); chart.current = null; };
   }, [router]);
   useEffect(() => {
+    // Il nome va dalla parte con più posto e si accorcia lì: sul telefono non deve uscire dal grafico.
+    const left = mine.day > LAUNCH_DAYS / 2, room = (box.current!.clientWidth - 60) * (left ? mine.day : LAUNCH_DAYS - mine.day) / LAUNCH_DAYS;
     chart.current?.setOption({
       animation: !matchMedia("(prefers-reduced-motion: reduce)").matches, animationDuration: 700, textStyle: { fontFamily: getComputedStyle(document.body).fontFamily },
       grid: { left: 4, right: 18, top: 34, bottom: 30, outerBoundsMode: "same", outerBoundsContain: "axisLabel" },
@@ -37,7 +39,7 @@ export function LaunchChart({ hits, curve, mine }: { hits: LaunchHit[]; curve: R
         { id: "hits", type: "scatter", z: 2, symbolSize: 6, data: hits.map((g) => ({ id: g.id, value: [g.age, g.visits], g })), itemStyle: { color: "rgba(58,159,212,.5)" }, emphasis: { scale: 1.8, itemStyle: { color: "#64cefb" } }, animationDelay: (i: number) => Math.min(i, 600) },
         { id: "mid", type: "line", z: 3, silent: true, symbol: "none", data: curve.map((c) => [c.day, c.mid]), lineStyle: { color: "#64cefb", width: 2 }, tooltip: { show: false } },
         { id: "mine", type: "effectScatter", z: 5, silent: true, tooltip: { show: false }, data: [[mine.day, Math.max(1e3, mine.visits)]], symbolSize: 13, itemStyle: { color: "#e6c65c", borderColor: "#07080b", borderWidth: 2 }, rippleEffect: { scale: 3, brushType: "stroke", period: 3.5 }, showEffectOn: matchMedia("(prefers-reduced-motion: reduce)").matches ? "emphasis" : "render",
-          label: { show: true, formatter: () => mine.name, position: mine.day > LAUNCH_DAYS * 0.6 ? "left" : "right", distance: 9, color: "#f4f6fa", fontWeight: 600, fontSize: 13, textBorderColor: "#0f1116", textBorderWidth: 4, width: 150, overflow: "truncate" } },
+          label: { show: true, formatter: () => mine.name, position: left ? "left" : "right", distance: 9, color: "#f4f6fa", fontWeight: 600, fontSize: 13, textBorderColor: "#0f1116", textBorderWidth: 4, width: Math.min(150, room - 16), overflow: "truncate" } },
       ],
     });
   }, [hits, curve, mine.day, mine.visits, mine.name]);
