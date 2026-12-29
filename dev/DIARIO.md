@@ -2,10 +2,13 @@
 
 ## In attesa del sì
 
+- Pagina Lifespan: quanto durano i giochi. Fra quelli arrivati a 1, 3 o 10 milioni di visite, quanti hanno ancora giocatori a ogni età, quali sottogeneri durano di più e quanti vengono ancora aggiornati. Si apre anche dai sottogeneri in Genres.
 - 2.482 giochi in più nel catalogo (62.222 in tutto).
 
 ## Idee
 
+- Lifespan, seguito: seguire gli stessi giochi nel tempo (quanti dei riusciti di un mese fa lo sono ancora) quando avremo qualche mese di storico. Oggi confronta giochi diversi per età.
+- Lifespan accanto alla percentuale di successo dei temi in Trending: un tema dove si emerge facilmente ma ci si svuota in fretta oggi sembra solo buono.
 - Launches, seguito: la curva vera dei primi giorni di un singolo gioco sopra la fascia, quando avremo abbastanza letture nostre (oggi ogni gioco è un punto solo).
 - Launches in My Games: lo stesso controllo già pronto per i propri giochi appena usciti.
 - Avviso quando un gioco nella Watchlist fa un aggiornamento, con l'effetto sui giocatori dopo 24 ore.

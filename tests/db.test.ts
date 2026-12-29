@@ -11,6 +11,7 @@ import { importPast } from "@/server/ingest/past";
 import { importPeaks } from "@/server/ingest/peaks";
 import { importSeed, saveCharts } from "@/server/ingest/seed";
 import { activity, chart, creatorParams, creatorProfile, creators, explorer, explorerParams, exportCsv, gameDetail, genreStats, mapGames, mapParams, nearRevenue, gameItems, home, launches, overview, peerBenchmark, profileKeys, series, trending, trendingParams } from "@/server/queries";
+import { lifespan } from "@/server/lifespan";
 import { nameCheck, nameParams, nameWords } from "@/server/names";
 import type { GameSnapshot } from "@/server/sources/types";
 
@@ -155,6 +156,17 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(l.hits.map((g) => g.id)).toEqual([884, 885, 880]); expect(l.hits.map((g) => Math.round(g.age))).toEqual([120, 5, 10]); expect(l.hits[2]).toMatchObject({ playing: 1000, visits: 700, name: "Gioco 880", genre: "RPG" });
     expect(l.rest).toEqual([[20, 100_000]]);
     await db.query("DELETE FROM universes WHERE universe_id BETWEEN 880 AND 886");
+  });
+  it("conta quanto durano i giochi per età, visite e giocatori medi", async () => {
+    const ago = (d: number) => new Date(now - d * DAY).toISOString(), ids = [890, 891, 892, 893, 894, 895, 896], one = (id: number, playing: number, days: number, visits: number, over: Partial<GameSnapshot> = {}) => snap(id, playing, { createdAt: ago(days), updatedAt: ago(90), visits, genre: "Shooter", genreL2: "Durata", ...over });
+    await enqueueUniverses(db, ids, "manual");
+    await ingestBatch(db, [], [one(890, 5000, 400, 2e7, { updatedAt: ago(2) }), one(891, 0, 400, 1e6), one(892, 100, 29, 3e6), one(893, 9000, 400, 999_999), one(894, 150, 4000, 5e6, { genreL2: null }), one(895, 9000, 500, 5e6)], new Date(now));
+    await db.query("UPDATE universes SET gone_at=now() WHERE universe_id=895");
+    await ingestBatch(db, [], [one(896, 0, 700, 1e6)], new Date(now - 3 * HOUR)); await ingestBatch(db, [], [one(896, 400, 700, 1e6)], new Date(now)); // vuoto tre ore fa: conta la media, 200
+    const l = await lifespan(db), t = l.themes.findIndex((x) => x.name === "Durata"), own = l.cells.filter((c) => c[0] === t).map((c) => c.slice(1)).sort();
+    expect(l.themes[t]).toEqual({ name: "Durata", genre: "Shooter" }); expect(own).toEqual([[0, 1, 2, 0, 1], [4, 0, 0, 0, 1], [4, 0, 2, 0, 1], [4, 2, 3, 1, 1]]);
+    expect(l.cells).toContainEqual([-1, 7, 1, 2, 0, 1]); expect(l.top.filter((g) => g.theme === t).map((g) => g.id)).toEqual([890, 896]); expect(l.top.find((g) => g.id === 894)).toMatchObject({ theme: -1, playing: 150 });
+    await db.query("DELETE FROM universes WHERE universe_id BETWEEN 890 AND 896");
   });
   it("cerca un nome fra i giochi veri, senza quelli spariti", async () => {
     const ago = (d: number) => new Date(now - d * DAY).toISOString(), ids = Array.from({ length: 33 }, (_, i) => 850 + i);

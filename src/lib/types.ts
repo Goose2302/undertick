@@ -1,6 +1,7 @@
 import type { KindKey, PriceStats, Where } from "./passes.ts";
 import type { Basis } from "./revenue.ts";
 import type { CreatorKey } from "./studio.ts";
+import type { LifeCell } from "./lifespan.ts";
 import type { Parts } from "./success.ts";
 import type { Stretch } from "./steady.ts";
 
@@ -89,6 +90,10 @@ export interface PassCheck {
 export interface LaunchHit { id: number; name: string; icon: string | null; genre: string | null; sub: string | null; playing: number; age: number; visits: number; lastSyncAt: string }
 /** `rest`: età e visite degli altri giochi della stessa età con almeno 100.000 visite. */
 export interface Launches { hits: LaunchHit[]; rest: [age: number, visits: number][] }
+/** Un gioco con più di un anno e ancora almeno 100 giocatori. `theme` è la posizione in Lifespan.themes, −1 se manca. */
+export interface LifeGame { id: number; name: string; icon: string | null; theme: number; playing: number; createdAt: string; updatedAt: string | null; lastSyncAt: string }
+/** `cells`: quanti giochi per ogni combinazione (src/lib/lifespan.ts). `top`: i più giocati di ogni sottogenere, dal primo. */
+export interface Lifespan { themes: { name: string; genre: string }[]; cells: LifeCell[]; top: LifeGame[] }
 /** Una parola nei nomi: `games` in tutto il catalogo, `started` e `hits` come in ThemeRow. */
 export interface NameWord { word: string; games: number; started: number; hits: number }
 export interface NameWords { games: number; started: number; hits: number; words: (NameWord & { top: { id: number; name: string; icon: string | null }[] })[] }
