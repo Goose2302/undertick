@@ -2,7 +2,7 @@
 
 ## In attesa del sì
 
-Niente per ora.
+- 2.482 giochi in più nel catalogo (62.222 in tutto).
 
 ## Idee
 
