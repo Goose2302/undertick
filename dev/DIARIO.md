@@ -24,6 +24,13 @@
 - Eventi ufficiali di Roblox segnati sui grafici e in Trending: durante un evento i giochi partner salgono per l'evento, non per il tema. Il primo è Giftsplosion, dal 17 al 31 dicembre 2026, con 29 giochi partner.
 - Names, seguito: coppie di parole ("tower defense") oltre alle parole singole, un filtro per genere, e le parole che crescono di settimana in settimana quando avremo abbastanza storico.
 - Calculator e My Games: mostrare anche il cambio DevEx per adulti USA (0,0054 dollari), come seconda cifra, con la condizione R15 spiegata. Oggi si usa solo quello standard.
+- Dal controllo della concorrenza del 29 dicembre 2026 (RoTrack, CCUCheck, BloxScout, Hextic Stats, RoWatcher, Rotrends: solo pagine pubbliche). Le prime due vanno iniziate presto, perché Roblox mostra solo lo stato di adesso e i giorni non registrati non si recuperano:
+  - Storico delle classifiche: oggi `chart_ranks` viene svuotata a ogni lettura. Tenere entrate, uscite e posizione migliore di ogni gioco, mostrarle nella scheda e sul grafico dei giocatori, e avvisare quando un gioco della Watchlist entra in classifica.
+  - Storico di icone e miniature: salvare la data e il nuovo indirizzo quando cambiano, con un segno sul grafico accanto ad aggiornamenti e cambi di nome. Prima va provato che l'indirizzo dell'immagine cambi solo quando cambia l'icona, e che quelle vecchie restino visibili.
+  - Effetto vero degli aggiornamenti: giocatori prima e dopo, confrontati con giochi simili che negli stessi giorni non si sono aggiornati, così weekend e feste non ingannano. Con pochi casi si scrive che non basta. Completa l'avviso sugli aggiornamenti qui sopra.
+  - Charts per paese: provato, l'API delle classifiche che già usiamo accetta il paese e le liste cambiano (Italia, Giappone, Brasile). Dice dove un gioco piace e dove manca.
+  - Rivali in My Games: elenco di giochi simili che si può correggere a mano, con le loro novità recenti (aggiornamenti, pass, prezzi) in un posto solo.
+  - Prova dell'icona: mettere la propria immagine in mezzo ai giochi veri dello stesso genere, a misura di telefono e PC. L'immagine resta sul PC. Non prevede i giocatori, fa vedere solo se si legge.
 
 ## Da migliorare
 
