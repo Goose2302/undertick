@@ -43,7 +43,7 @@ export function GameIcon({ g, size = 36 }: { g: Pick<ExplorerRow, "id" | "name" 
 export function GameName({ g, note }: { g: ExplorerRow; note?: string }) {
   return (
     <div className="flex items-center gap-3"><GameIcon g={g} />
-      <div className="min-w-0"><Link href={`/games/${g.id}`} className="block truncate font-medium after:absolute after:inset-0">{g.name}</Link>
+      <div className="min-w-0"><Link href={`/games/${g.id}`} className="block font-medium wrap-break-word after:absolute after:inset-0 max-sm:line-clamp-2 sm:truncate">{g.name}</Link>
         <span className="block truncate text-[13px] text-soft">{note ? `${note} · ` : ""}{g.creator ?? "creator not read yet"}</span></div></div>
   );
 }

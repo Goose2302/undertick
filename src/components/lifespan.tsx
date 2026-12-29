@@ -17,6 +17,8 @@ const SHOWN = 12, EASE = { duration: 0.5, ease: [0.2, 0.8, 0.3, 1] } as const;
 const pct = (v: number) => (v > 0 && v < 1 ? "<1%" : `${Math.round(v)}%`), plus = (v: number) => `${v < 1e6 ? fmtInt(v) : fmtCompact(v)}+`;
 const TONE: Record<Against, string> = { more: "text-up", usual: "", fewer: "text-down" }, FILL: Record<Against, string> = { more: "bg-up", usual: "bg-[#3a7fa3]", fewer: "bg-down" };
 const SAYS: Record<Against, string> = { more: "Lasts longer than most", usual: "Close to the average", fewer: "Empties faster than most" };
+/** Uno scarto grande con pochi giochi non è "vicino alla media": non si può dire. */
+const says = (side: Against, v: number, mean: number) => (side === "usual" && Math.abs(v - mean) >= 5 ? "Too few games to be sure of the gap" : SAYS[side]);
 const isGrown = (i: number) => (GROWN as readonly number[]).includes(i);
 
 /** Una colonna per età. La tacca è la media di tutti i giochi, quando si guarda un solo sottogenere. */
@@ -29,7 +31,7 @@ function Columns({ curve, all, alive }: { curve: Tally[]; all: Tally[] | null; a
           {all && all[i]!.games >= MIN_BAR && <span className="absolute -inset-x-0.5 h-0.5 rounded bg-ink" style={{ bottom: `${shareOf(all[i]!)}%` }} />}
         </span>
         <span className={`num mt-2 block text-[14px] font-semibold sm:text-[17px] ${enough ? "" : "text-soft"}`} aria-hidden="true">{enough ? pct(v) : "–"}</span>
-        <span className="mt-0.5 block text-[11px] leading-tight whitespace-nowrap max-sm:tracking-tighter sm:text-[13px]" aria-hidden="true">{AGES[i]!.short}</span><span className="num block text-[11px] text-soft sm:text-[12px]" aria-hidden="true">{fmtCompact(t.games)}</span>
+        <span className="mt-0.5 block text-[11px] leading-tight whitespace-nowrap sm:text-[13px]" aria-hidden="true">{AGES[i]!.short.split(" ").map((s, k) => <span key={k} className="max-sm:block">{k > 0 && " "}{s}</span>)}</span><span className="num block text-[11px] text-soft sm:text-[12px]" aria-hidden="true">{fmtCompact(t.games)}</span>
         <span className="sr-only">{AGES[i]!.label}: {enough ? `${pct(v)} of ${fmtInt(t.games)} games` : "too few games"}</span></li>); })}</ol>
   );
 }
@@ -68,7 +70,7 @@ export function Lifespan() {
             <label className="block"><span className="mb-1.5 block text-[13px] text-soft">Subgenre</span><select className="ctl w-full" value={name ?? ""} onChange={(e) => { sound.play("open"); go(e.target.value); }}><option value="">All games</option>{groups.map(([g, subs]) => <optgroup key={g} label={g}>{subs.map((s) => <option key={s} value={s}>{s}</option>)}</optgroup>)}</select></label>
             {choice("Games that reached this many visits", REACHES, rule.reach, (i) => { setRule({ ...rule, reach: i }); setMore(false); })}{choice("and still have this many players", ALIVE, rule.alive, (i) => setRule({ ...rule, alive: i }))}
             <div className="border-t border-line pt-5" aria-live="polite">{enough ? <>
-              {side && <p className={`text-[13px] ${TONE[side] || "text-soft"}`}>{SAYS[side]}</p>}
+              {side && <p className={`text-[13px] ${TONE[side] || "text-soft"}`}>{says(side, shareOf(grown), shareOf(mean))}</p>}
               <p className="num mt-1 text-[44px] leading-none font-semibold tracking-tight text-accent"><Count value={shareOf(grown)} format={pct} /></p>
               <p className="mt-1.5 text-soft">of the {fmtInt(grown.games)} {name ? <b className="font-semibold text-ink">{name}</b> : null} games that are 1 to 3 years old still have {alive} players.{theme !== null && ` The average of all games is ${pct(shareOf(mean))}.`}</p>
             </> : <p className="text-soft">Only {fmtInt(grown.games)} {name} {grown.games === 1 ? "game" : "games"} aged 1 to 3 years reached {reach} visits. It takes {MIN_LIFE} for a fair share.</p>}</div>
@@ -81,7 +83,7 @@ export function Lifespan() {
             <tbody>{list.slice(0, more ? undefined : SHOWN).map((l) => { const t = d.themes[l.theme]!, v = shareOf(l.grown); return (
               <tr key={t.name} className={`relative ${l.theme === theme ? "bg-raise/60" : ""}`}><td className="max-sm:w-full max-sm:max-w-0"><button type="button" onClick={() => pick(t.name)} className="block min-h-8 max-w-full truncate text-left font-medium after:absolute after:inset-0 hover:text-accent">{t.name}</button><span className="num block text-[13px] text-soft sm:hidden">{fmtInt(l.grown.games)} games</span></td><td className="num hidden text-right sm:table-cell">{fmtInt(l.grown.games)}</td>
                 <td className="num hidden text-right text-soft md:table-cell">{l.young.games >= MIN_BAR ? pct(shareOf(l.young)) : <span title={`Fewer than ${MIN_BAR} games this young`}>–</span>}</td><td className="hidden md:table-cell"><ShareBar v={v} mark={shareOf(mean)} top={top} side={l.side} /></td>
-                <td className={`num text-right font-semibold ${TONE[l.side]}`} title={SAYS[l.side]}>{pct(v)}<span className="sr-only">, {SAYS[l.side]}</span></td></tr>); })}</tbody></table> : <p className="border-t border-line p-5 text-soft">No subgenre has {MIN_LIFE} games this old yet. The list fills up as the catalog is read.</p>}
+                <td className={`num text-right font-semibold ${TONE[l.side]}`} title={says(l.side, v, shareOf(mean))}>{pct(v)}<span className="sr-only">, {says(l.side, v, shareOf(mean))}</span></td></tr>); })}</tbody></table> : <p className="border-t border-line p-5 text-soft">No subgenre has {MIN_LIFE} games this old yet. The list fills up as the catalog is read.</p>}
           {list.length > SHOWN && <button type="button" className="w-full border-t border-line p-3 text-[13px] text-soft hover:text-ink" onClick={() => { sound.play("open"); setMore(!more); }}>{more ? "Show fewer" : `Show all ${fmtInt(list.length)} subgenres`}</button>}</section>
         <div className="grid gap-5 lg:grid-cols-2">
           <section className="panel min-w-0 p-5" aria-labelledby="going"><h2 id="going" className="text-[16px] font-semibold">Still going after a year</h2><p className="mt-0.5 text-[13px] text-soft">The biggest {name ? `${name} ` : ""}games older than a year.</p>

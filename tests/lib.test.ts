@@ -10,6 +10,7 @@ describe("formati", () => {
   it("formatta le soglie senza salti", () => {
     expect(fmtCompact(999)).toBe("999"); expect(fmtCompact(1200)).toBe("1.2k"); expect(fmtCompact(999_999)).toBe("1M");
     expect(fmtCompact(null)).toBe("–"); expect(fmtPct(12.34)).toBe("+12.3%"); expect(fmtPct(1900)).toBe("×20");
+    expect([-0.04, 0.04, 0, -0.05].map(fmtPct)).toEqual(["under 0.1%", "under 0.1%", "0%", "-0.1%"]);
   });
   it("non finge precisione sotto il dollaro", () => {
     expect([0, 0.4, 1.2, 12_400, null].map(fmtUsd)).toEqual(["$0", "<$1", "$1", "$12.4k", "–"]);

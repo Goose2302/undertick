@@ -4,6 +4,9 @@
 
 - Pagina Lifespan: quanto durano i giochi. Fra quelli arrivati a 1, 3 o 10 milioni di visite, quanti hanno ancora giocatori a ogni età, quali sottogeneri durano di più e quanti vengono ancora aggiornati. Si apre anche dai sottogeneri in Genres.
 - 2.482 giochi in più nel catalogo (62.222 in tutto).
+- Sul telefono i nomi dei giochi vanno su due righe invece di essere tagliati (Games, Charts, Creators, Watchlist, Calculator).
+- Ricerca rapida: Invio premuto subito apre il primo risultato, non più l'elenco generico. Overview, Lifespan e Launches più veloci quando si riaprono.
+- Testi più onesti: Lifespan dice quando i giochi sono troppo pochi per essere sicuri, All earned non chiama più "ultimi 12 mesi" le visite di sempre, niente più "-0%" nel grafico live.
 
 ## Idee
 
@@ -35,6 +38,7 @@
 - Stili: le regole generali per `button`, `select` e `input` stanno in `@layer base`. Fuori da lì vincono sulle classi Tailwind e colori e dimensioni scritti sui pulsanti non si vedono (corretto il 28 dicembre 2026).
 - Al primo avvio la media dei successi in Names passa dal 15% all'11% in cinque minuti, mentre arrivano le letture nuove: stesso limite di Launches qui sopra.
 - Names: i successi sono i giochi sopra 1.000 giocatori all'ultima lettura, come in Launches, quindi le percentuali cambiano un po' con l'ora. Una parola si colora solo con uno scarto netto (`against` in `src/lib/names.ts`).
+- Letture pesanti uguali per tutti (`home`, `overview`, `launches`, `lifespan`): passano da `remember` in `src/server/api.ts`, che le tiene da 10 a 60 secondi. Ancora da alleggerire: `/api/launches` manda circa 500 KB, `/api/home` impiega circa mezzo secondo la prima volta (misurato il 29 dicembre 2026).
 
 ## Scartate da Andrea
 

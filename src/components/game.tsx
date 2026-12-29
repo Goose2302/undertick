@@ -175,6 +175,8 @@ function RevenuePanel({ g, place, hasStore, earning }: { g: ExplorerRow; place: 
   const [month, setMonth] = useState(false), k = month ? 30 : 1, r = g.rev;
   const ranked = earning !== null && r !== null && r.factor !== null;
   const all = r && earnedSinceRelease({ ...g, visitsDay: g.earned?.pace ?? g.visitsDay, ageDays: ageInDays(g.createdAt), day: g.earned?.day ?? r.mid, ranked }), young = !!all && all.recent.days < RECENT_DAYS;
+  // Al passo di oggi le visite di sempre starebbero in meno di un anno: chiamarle "ultimi 12 mesi" sarebbe falso.
+  const pace = g.earned?.pace ?? g.visitsDay ?? 0, early = !!all && !young && pace > 0 && all.before.visits < 1;
   const factor = formatFactor(g.genre, g.sub), pc = (v: number) => `${(v * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
   const row = (label: string, value: string, note: string) => <tr key={label}><td className="!pl-0">{label}</td><td className="num whitespace-nowrap text-right font-medium">{value}</td><td className="hidden !pr-0 text-soft sm:table-cell">{note}</td></tr>;
   return (
@@ -205,7 +207,7 @@ function RevenuePanel({ g, place, hasStore, earning }: { g: ExplorerRow; place: 
           <p className="num mt-3 text-[34px] font-semibold leading-none tracking-tight">{fmtUsd(all.mid)}</p>
           <p className="num mt-2 text-soft">estimate, between {fmtUsd(all.low)} and {fmtUsd(all.high)}, for {fmtCompact(g.visits)} visits since release.</p>
           <table className="data mt-4"><caption className="pb-2 text-left font-medium">How we get there</caption><tbody>
-            {row(young ? "Since release" : "Last 12 months", fmtUsd(all.recent.usd), `${fmtCompact(all.recent.visits)} visits, at ${fmtUsd(g.earned?.day ?? r.mid)} a day, the average of our daily estimates`)}
+            {row(young || early ? "Since release" : "Last 12 months", fmtUsd(all.recent.usd), early ? `${fmtCompact(all.recent.visits)} visits, as many as ${fmtInt(all.recent.visits / pace)} days at the recent pace, ${fmtUsd(g.earned?.day ?? r.mid)} a day` : `${fmtCompact(all.recent.visits)} visits, at ${fmtUsd(g.earned?.day ?? r.mid)} a day, the average of our daily estimates`)}
             {all.before.visits >= 1 && row(young ? "Busier days before" : "Before that", fmtUsd(all.before.usd), `${fmtCompact(all.before.visits)} visits, ${r.factor === null ? "at the usual rate for this kind of game" : "halfway between the recent rate and the usual one for this kind of game"}`)}
           </tbody></table>
           <p className="mt-3 text-[13px] text-soft">The visits are real, counted by Roblox since release. What a visit earned in the past is not published, so an old game may have made quite a bit more or less.</p>

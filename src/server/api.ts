@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { getDb, type Db } from "./db.ts";
 import { OpenCloudError } from "./opencloud/client.ts";
 
 /** Avvolge un handler: errori di input 400, errori Open Cloud col loro stato, il resto 500 senza dettagli interni. */
@@ -11,6 +12,16 @@ export const handler = <A extends unknown[]>(fn: (...a: A) => Promise<Response>)
     return Response.json({ error: "Internal error, try again" }, { status: 500 });
   }
 };
+/** Le letture pesanti e uguali per tutti si rifanno al massimo ogni `ms`. Un errore non resta in memoria. */
+export function remember<T>(ms: number, read: (db: Db) => Promise<T>): () => Promise<T> {
+  let memo: { at: number; value: Promise<T> } | null = null;
+  return () => {
+    if (memo && Date.now() - memo.at <= ms) return memo.value;
+    const next = { at: Date.now(), value: getDb().then(read) };
+    memo = next; next.value.catch(() => { if (memo === next) memo = null; });
+    return next.value;
+  };
+}
 const LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
 /**
  * Le scritture accettano solo JSON dallo stesso sito: insieme al cookie SameSite=Strict blocca il CSRF.
