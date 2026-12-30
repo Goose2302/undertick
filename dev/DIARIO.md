@@ -3,7 +3,7 @@
 ## In attesa del sì
 
 - Pagina Lifespan: quanto durano i giochi. Fra quelli arrivati a 1, 3 o 10 milioni di visite, quanti hanno ancora giocatori a ogni età, quali sottogeneri durano di più e quanti vengono ancora aggiornati. Si apre anche dai sottogeneri in Genres.
-- 2.482 giochi in più nel catalogo (62.222 in tutto).
+- 4.842 giochi in più nel catalogo (64.582 in tutto).
 - Sul telefono i nomi dei giochi vanno su due righe invece di essere tagliati (Games, Charts, Creators, Watchlist, Calculator).
 - Ricerca rapida: Invio premuto subito apre il primo risultato, non più l'elenco generico. Overview, Lifespan e Launches più veloci quando si riaprono.
 - Testi più onesti: Lifespan dice quando i giochi sono troppo pochi per essere sicuri, All earned non chiama più "ultimi 12 mesi" le visite di sempre, niente più "-0%" nel grafico live.
