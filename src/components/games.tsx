@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { memo, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtAge, fmtCompact, fmtInt, fmtPeriod } from "@/lib/format";
+import { orderByPlayers, useLive } from "@/lib/live-store";
 import { sound } from "@/lib/sound";
 import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type SortKey, type Timeframe } from "@/lib/types";
 import { Delta, Earned, GameName, LoadError, Playing, Revenue, Spark } from "./bits";
@@ -37,7 +38,10 @@ export function Games() {
     queryKey: ["explorer", query], initialPageParam: 0, placeholderData: keepPreviousData, refetchInterval: 60_000,
     queryFn: ({ pageParam }) => api<ExplorerPage>(`/api/explorer?${query}&offset=${pageParam}`), getNextPageParam: (p) => p.nextOffset,
   });
-  const rows = useMemo(() => { const seen = new Set<number>(); return (list.data?.pages ?? []).flatMap((p) => p.rows).filter((r) => !seen.has(r.id) && seen.add(r.id)); }, [list.data]);
+  const loaded = useMemo(() => { const seen = new Set<number>(); return (list.data?.pages ?? []).flatMap((p) => p.rows).filter((r) => !seen.has(r.id) && seen.add(r.id)); }, [list.data]);
+  // La chiave cambia solo quando cambia l'ordine: un tick che non sposta nessuno non ridisegna la tabella.
+  const order = useLive((s) => (f.sort === "playing" ? orderByPlayers(loaded, s.ticks, f.dir).join() : ""));
+  const rows = useMemo(() => { if (!order) return loaded; const byId = new Map(loaded.map((r) => [r.id, r])); return order.split(",").flatMap((id) => byId.get(Number(id)) ?? []); }, [loaded, order]);
   const total = list.data?.pages[0]?.total ?? 0, filtered = FILTER_KEYS.some((k) => f[k] !== DEFAULTS[k]);
   const sortBy = (sort: SortKey) => { sound.play("click"); set(f.sort === sort ? { dir: f.dir === "desc" ? "asc" : "desc" } : { sort, dir: sort === "name" ? "asc" : "desc" }); };
   const th = { f, on: sortBy };
@@ -99,15 +103,15 @@ function Filters({ f, set }: { f: Filters; set: (p: Partial<Filters>) => void })
   useEffect(() => setQ(f.q), [f.q]);
   useEffect(() => { if (q === f.q) return; const t = setTimeout(() => set({ q }), 250); return () => clearTimeout(t); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = (k: keyof Filters, label: string, opts: [string, string][], cls = "") => (
-    <select aria-label={label} className={`ctl w-full sm:w-auto sm:max-w-52 ${cls}`} value={f[k]} onChange={(e) => { sound.play("click"); set({ [k]: e.target.value }); }}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+    <select aria-label={label} className={`ctl w-full sm:w-auto sm:max-w-52 xl:min-w-0 ${cls}`} value={f[k]} onChange={(e) => { sound.play("click"); set({ [k]: e.target.value }); }}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
   );
   return (
-    <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      <input type="search" className="ctl col-span-2 w-full sm:w-72" placeholder="Name, creator or ID" aria-label="Filter by name, creator or ID" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} />
+    <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap xl:flex-nowrap">
+      <input type="search" className="ctl col-span-2 w-full sm:w-72 xl:min-w-48" placeholder="Name, creator or ID" aria-label="Filter by name, creator or ID" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} />
       {sel("genre", "Genre", [["", "All genres"], ...(data?.genres ?? []).map((g) => [g.name, g.name] as [string, string])])}
       {sel("like", "Rating", [["0", "Any rating"], ["60", "Likes over 60%"], ["80", "Likes over 80%"], ["90", "Likes over 90%"]])}
       {sel("age", "Game age", [["any", "Any age"], ["new", "Released in the last 30 days"], ["30d", "1 month to 1 year"], ["1y", "1 to 3 years"], ["old", "Over 3 years"]])}
-      {sel("upd", "Last update", [["any", "Updated any time"], ["7d", "Updated in the last 7 days"], ["30d", "Updated in the last 30 days"], ["90d", "Updated in the last 90 days"], ["stale", "No update for 180 days"]])}
+      {sel("upd", "Last update", [["any", "Any update"], ["7d", "Updated in the last 7 days"], ["30d", "Updated in the last 30 days"], ["90d", "Updated in the last 90 days"], ["stale", "No update for 180 days"]])}
       {sel("fmt", "Server size", [["any", "Any server size"], ["s", "Servers up to 10"], ["m", "Servers of 11 to 30"], ["l", "Servers over 30"]])}
       {sel("sort", "Sort by", SORTS.map(([k, l]) => [k, `Sort: ${l}`]), "sm:hidden")}
     </div>

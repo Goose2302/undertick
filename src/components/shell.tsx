@@ -1,5 +1,5 @@
 "use client";
-import { Calculator, ChartColumn, Flame, Gamepad2, KeyRound, LayoutGrid, Menu, Radio, Scale, Shapes, Star, Tag, Trophy, Users, Volume2, VolumeX } from "lucide-react";
+import { Calculator, CaseSensitive, ChartColumn, Flame, Gamepad2, Hourglass, KeyRound, LayoutGrid, Menu, Radio, Rocket, Scale, Shapes, Star, Tag, Trophy, Users, Volume2, VolumeX } from "lucide-react";
 import { motion, MotionConfig } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,7 +14,7 @@ import { useNow, useOverview } from "./providers";
 type Item = readonly [href: string, label: string, icon: typeof Star];
 const GROUPS: [string, Item[]][] = [
   ["Explore", [["/dashboard", "Overview", ChartColumn], ["/trending", "Trending", Flame], ["/live", "Live", Radio], ["/map", "Map", LayoutGrid], ["/games", "Games", Gamepad2], ["/creators", "Creators", Users], ["/charts", "Charts", Trophy]]],
-  ["Analyze", [["/genres", "Genres", Shapes], ["/prices", "Pass prices", Tag], ["/compare", "Compare", Scale], ["/calculator", "Calculator", Calculator]]],
+  ["Analyze", [["/genres", "Genres", Shapes], ["/launches", "Launches", Rocket], ["/lifespan", "Lifespan", Hourglass], ["/names", "Names", CaseSensitive], ["/prices", "Pass prices", Tag], ["/compare", "Compare", Scale], ["/calculator", "Calculator", Calculator]]],
   ["Yours", [["/watchlist", "Watchlist", Star], ["/my-games", "My Games", KeyRound]]],
 ];
 const MOBILE = ["/dashboard", "/live", "/games", "/watchlist"];
@@ -28,7 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <MotionConfig reducedMotion="user"><div className="ambient lg:grid lg:min-h-dvh lg:grid-cols-[216px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line px-3 py-5 lg:flex">
         <Link href="/" className="px-2 text-[17px]"><Logo /></Link>
-        <nav aria-label="Main" className="mt-6 space-y-5 overflow-y-auto">{GROUPS.map(([title, list]) => <div key={title} className="space-y-0.5"><p className="px-3 pb-1 text-[12px] text-soft/80">{title}</p>{items(list, "relative isolate flex min-h-9 items-center gap-3 rounded-lg px-3 text-soft transition-colors hover:bg-panel hover:text-ink aria-[current=page]:text-ink", "nav")}</div>)}</nav>
+        <nav aria-label="Main" className="mt-5 space-y-4 overflow-y-auto">{GROUPS.map(([title, list]) => <div key={title} className="space-y-0.5"><p className="px-3 pb-1 text-[12px] text-soft/80">{title}</p>{items(list, "relative isolate flex min-h-[34px] items-center gap-3 rounded-lg px-3 text-soft transition-colors hover:bg-panel hover:text-ink aria-[current=page]:text-ink", "nav")}</div>)}</nav>
         <div className="mt-auto space-y-4 px-3 pt-4"><SoundControl /><Freshness /></div>
       </aside>
       <div className="min-w-0 overflow-x-clip pb-20 lg:pb-0">

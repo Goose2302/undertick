@@ -62,6 +62,7 @@ function Moving({ line, readAt, late, ms, label }: { line: LiveLine["line"]; rea
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, W = width - RIGHT, floor = H - FOOT;
     let raf = 0, timer = 0, was = 0, lo = NaN, hi = NaN, end = NaN, span = NaN;
     const draw = () => {
+      if (!stroke.current) return; // cambiando pagina un fotogramma può arrivare quando il disegno non c'è già più
       const d = data.current, now = Date.now(), k = calm || !was ? 1 : 1 - Math.exp(-(now - was) / 170);
       was = now;
       const v = view(d.line, d.late ? d.readAt : now, now, d.ms);

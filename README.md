@@ -24,6 +24,9 @@ Data lives in `.undertick` in your user folder, so replacing the program with a 
 | Live | total players and the top 12 moving as readings arrive, also full screen |
 | Map | the 120 biggest games by players, estimated revenue or visits, colored by change |
 | Genres | demand, competition and how many players are in games released in the last 12 months |
+| Launches | total visits of games in their first 90 days next to those of games the same age that have 1,000+ players, with a check for your own numbers (`src/lib/launch.ts`) |
+| Lifespan | of the games that reached 1, 3 or 10 million visits, how many still have players at each age, which subgenres last longer and how many games are still updated (`src/lib/lifespan.ts`) |
+| Names | whether a name is already used in the catalog, the biggest games with a similar one, and which words appear in the names of new games that made it (`src/lib/names.ts`) |
 | Pass prices | what game passes cost by genre and by kind of pass, and where a price of yours falls. The kind is read from the name of the pass (`src/lib/passes.ts`). The page of a game compares each of its passes with similar games and lists the kinds it does not sell |
 | Compare | up to four games side by side |
 | Calculator | the revenue model below, with your own numbers |
@@ -104,6 +107,7 @@ With `DATABASE_URL` set, `UNDERTICK_SECRET` is required to connect My Games, and
 
 - **Readings by size.** Every 5 minutes above 10,000 players, 15 minutes from 1,000 to 9,999, 1 hour from 100 to 999, 6 hours from 1 to 99. Empty games start at 24 hours and double up to 30 days.
 - **Live charts.** The Live, 5m, 15m, 30m and 1h periods on a game page move by themselves. A game open in a page is read every 5 seconds, the 50 biggest once a minute (kept in memory only). Roblox publishes a new count every minute or two, and its servers alternate between the old and the new number for a while: `src/lib/steady.ts` drops those jumps.
+- **Creator pages.** Opening one moves that creator to the front of the queue that reads the list of public games of each creator, so missing games show up in a few seconds. It adds no requests to Roblox, and each list is read at most every 14 days.
 - **Item lists.** On opening the Sales tab if older than 10 minutes, then hourly for 14 days. Daily for games above 1,000 players.
 - **Roblox limits respected.** Each API has a minimum gap between requests and waits as long as `Retry-After` asks after a 429 (`src/server/sources/`).
 - **Retention.** Single readings 14 days, hourly averages 120 days, daily averages forever.
@@ -113,7 +117,7 @@ Start Undertick.bat, scripts/start.mjs    double-click start
 data/                                     starting catalog
 db/migrations/                            schema, Timescale, prices and charts, items
 src/app/                                  pages and API
-src/components/                           hero, overview, games, game page, sales, creators, charts, watchlist, My Games
+src/components/                           hero, overview, games, game page, sales, creators and their pages, charts, watchlist, My Games
 src/lib/                                  revenue, sounds, formats, periods, watchlist
 src/server/ingest/                        writes, estimates, catalog import, reading rhythm
 src/server/sources/                       Roblox API client

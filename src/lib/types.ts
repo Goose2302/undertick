@@ -1,5 +1,7 @@
 import type { KindKey, PriceStats, Where } from "./passes.ts";
 import type { Basis } from "./revenue.ts";
+import type { CreatorKey } from "./studio.ts";
+import type { LifeCell } from "./lifespan.ts";
 import type { Parts } from "./success.ts";
 import type { Stretch } from "./steady.ts";
 
@@ -16,7 +18,7 @@ export type SortKey = "playing" | "delta" | "visits" | "vday" | "revenue" | "rat
 export interface PeakRecord { players: number; atLeast: boolean; since: string; until: string; source: string; url: string }
 
 export interface ExplorerRow {
-  id: number; placeId: number | null; name: string; creator: string | null; icon: string | null;
+  id: number; placeId: number | null; name: string; creator: string | null; by: CreatorKey | null; icon: string | null;
   genre: string | null; sub: string | null; maxPlayers: number | null; price: number | null; favorites: number | null;
   createdAt: string | null; updatedAt: string | null; firstSampleAt: string | null; lastSyncAt: string | null;
   playing: number | null; visits: number | null; visitsDay: number | null; like: number | null; avg24: number | null;
@@ -53,6 +55,8 @@ export interface ItemChange { at: string; kind: ShopItem["kind"]; id: number; na
 export interface GameItems { items: ShopItem[]; changes: ItemChange[]; at: string | null; since: string | null; failed: boolean }
 export interface CreatorRow { id: number; type: "User" | "Group"; name: string; games: number; playing: number; visitsDay: number; rev: { low: number; mid: number; high: number }; top: { id: number; name: string; icon: string | null } }
 export interface CreatorPage { rows: CreatorRow[]; total: number; nextOffset: number | null }
+/** La scheda di un creator. `place` è il posto per giocatori fra i creator `of`, `waiting` i giochi trovati ma non ancora letti, `checking` vero finché l'elenco dei suoi giochi su Roblox è da rileggere. */
+export interface CreatorProfile extends CreatorKey { name: string; place: number; of: number; waiting: number; checking: boolean; games: ExplorerRow[] }
 export interface ActivityRow { at: string; id: number; game: string; kind: "update" | "breakout" | "rename" | "new" | "price" | "gone"; item: string | null; from: number | string | null; to: number | string | null }
 export interface MapGame { id: number; name: string; icon: string | null; genre: string | null; playing: number; visitsDay: number; rev: number; delta: number | null }
 /** Un genere visto da chi deve decidere cosa costruire. */
@@ -83,8 +87,21 @@ export interface PassCheck {
   passes: { name: string; price: number; kind: string | null; usual: PassKindUsual | null; where: Where | null }[];
   missing: (PassKindUsual & { example: { id: number; name: string; icon: string | null; pass: string; price: number } })[];
 }
+/** Un gioco uscito da poco con almeno 1.000 giocatori. `age` e `visits` sono della stessa lettura. */
+export interface LaunchHit { id: number; name: string; icon: string | null; genre: string | null; sub: string | null; playing: number; age: number; visits: number; lastSyncAt: string }
+/** `rest`: età e visite degli altri giochi della stessa età con almeno 100.000 visite. */
+export interface Launches { hits: LaunchHit[]; rest: [age: number, visits: number][] }
+/** Un gioco con più di un anno e ancora almeno 100 giocatori. `theme` è la posizione in Lifespan.themes, −1 se manca. */
+export interface LifeGame { id: number; name: string; icon: string | null; theme: number; playing: number; createdAt: string; updatedAt: string | null; lastSyncAt: string }
+/** `cells`: quanti giochi per ogni combinazione (src/lib/lifespan.ts). `top`: i più giocati di ogni sottogenere, dal primo. */
+export interface Lifespan { themes: { name: string; genre: string }[]; cells: LifeCell[]; top: LifeGame[] }
+/** Una parola nei nomi: `games` in tutto il catalogo, `started` e `hits` come in ThemeRow. */
+export interface NameWord { word: string; games: number; started: number; hits: number }
+export interface NameWords { games: number; started: number; hits: number; words: (NameWord & { top: { id: number; name: string; icon: string | null }[] })[] }
+/** I giochi con lo stesso nome e con uno simile: i primi per giocatori e quanti sono in tutto. */
+export interface NameCheck { same: ExplorerRow[]; sameTotal: number; close: ExplorerRow[]; closeTotal: number; words: NameWord[] }
 export interface Trending { rows: TrendRow[]; pool: number; matching: number; themes: ThemeRow[] }
-export interface ChartList { id: string; name: string; at: string; rows: (ExplorerRow & { rank: number })[] }
+export interface ChartList { id: string; name: string; at: string; total: number; rows: (ExplorerRow & { rank: number })[] }
 
 export interface Overview {
   tiers: Record<Tier, { games: number; ccu: number }>;

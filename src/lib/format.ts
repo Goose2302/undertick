@@ -23,6 +23,8 @@ export function fmtPct(v: number | null | undefined): string {
   if (v === null || v === undefined) return DASH;
   if (v >= 1000) return `×${dec.format(v / 100 + 1)}`;
   const r = Math.abs(v) >= 100 ? int.format(v) : dec.format(v);
+  // Uno scarto troppo piccolo per una cifra decimale non è zero, e "-0%" non si può leggere.
+  if (v !== 0 && Math.abs(v) < 0.05) return "under 0.1%";
   return `${v > 0 ? "+" : ""}${r}%`;
 }
 export const fmtDec = (v: number | null | undefined) => (v === null || v === undefined ? DASH : dec.format(v));
@@ -52,3 +54,4 @@ export function fmtPeriod(since: string, until: string): string {
   return since === `${year}-01-01` && until === `${year}-12-31` ? `during ${year}` : `between ${day(since)} and ${day(until)}`;
 }
 export const fmtDate = (iso: string | number) => new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
+export const fmtStamp = (ms: number) => new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));

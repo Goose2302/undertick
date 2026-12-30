@@ -1,15 +1,17 @@
 "use client";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
-import { ExternalLink, Scale, X } from "lucide-react";
+import { ExternalLink, Rocket, Scale, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtAge, fmtAgo, fmtCompact, fmtDate, fmtInt, fmtPeriod, fmtRate, fmtUsd } from "@/lib/format";
 import { playersBefore, visitsBefore } from "@/lib/past";
+import { launchAge } from "@/lib/launch";
 import { useLive } from "@/lib/live-store";
 import { ageInDays, basket, BASIS_LABEL, CONVERSION, CREATOR_PAYOUT_DAY, DEFAULT_BASKET, DEV_SHARE, DEVEX_RATE, earnedSinceRelease, earningAtRank, formatFactor, RECENT_DAYS } from "@/lib/revenue";
 import { sound } from "@/lib/sound";
+import { creatorHref } from "@/lib/studio";
 import { TIMEFRAMES, type ExplorerPage, type ExplorerRow, type GameDetail, type Series, type Timeframe } from "@/lib/types";
 import { Backdrop, StarButton, Tilt } from "./fx";
 import { PassCheckPanel } from "./pass-check";
@@ -46,10 +48,11 @@ export function Game({ id }: { id: number }) {
       <header className="relative isolate flex flex-wrap items-center gap-4">
         <Backdrop src={g.icon} /><Tilt><GameIcon g={g} size={84} /></Tilt>
         <div className="min-w-0 flex-1 basis-60"><h1 className="text-[24px] font-semibold leading-tight tracking-tight">{g.name}</h1>
-          <p className="mt-1 text-soft">by {g.creator ? <Link href={`/games?q=${encodeURIComponent(g.creator)}`} className="text-ink underline decoration-line underline-offset-3 hover:decoration-ink">{g.creator}</Link> : "creator not read yet"}
+          <p className="mt-1 text-soft">by {g.creator ? <Link href={g.by ? creatorHref(g.by) : `/games?q=${encodeURIComponent(g.creator)}`} className="text-ink underline decoration-line underline-offset-3 hover:decoration-ink">{g.creator}</Link> : "creator not read yet"}
             {[g.genre, g.sub, g.price ? `${fmtInt(g.price)} Robux to play` : null].filter(Boolean).map((x) => <span key={x}>, {x}</span>)}</p></div>
         <StarButton g={g} label />
         <Link href={`/compare?ids=${g.id}`} className="ctl inline-flex items-center gap-2"><Scale className="size-4" aria-hidden="true" />Compare</Link>
+        {launchAge(g) !== null && <Link href={`/launches?game=${g.id}`} className="ctl inline-flex items-center gap-2" title="Its visits next to those of successful games of the same age"><Rocket className="size-4" aria-hidden="true" />Launch check</Link>}
         {g.placeId && <a href={`https://www.roblox.com/games/${g.placeId}`} target="_blank" rel="noreferrer" className="ctl inline-flex items-center gap-2">Open on Roblox<ExternalLink className="size-4" aria-hidden="true" /></a>}
       </header>
       <Facts g={g} place={place} />
@@ -110,7 +113,7 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
   const old = lines.some((l) => l.before);
   const short = s?.historyFrom && s.requestedFrom && s.historyFrom > s.requestedFrom + 3600;
   const events = useMemo(() => (s?.events ?? []).filter((e) => main.length && e.t * 1000 >= main[0]![0]), [s, main]);
-  const dayScale = (s?.bucketSec ?? 0) >= 86_400;
+  const dayScale = (s?.bucketSec ?? 0) >= 86_400, skipped = metric === "visits" && !!s && s.points.some((p) => p.average);
   return (
     <section className="panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -133,9 +136,9 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
         {!live && <button type="button" className="ctl ml-auto" aria-pressed={table} onClick={() => setTable(!table)}>Table</button>}
       </div>
       {sales && <p className="mt-3 text-[13px] text-soft">This is an estimate: today's revenue estimate divided by a typical purchase of {fmtInt(basket(g.passMedian))} Robux, following the players online. Roblox does not publish sales of other people's games. If this game is yours, connect it in <Link className="underline" href="/my-games">My Games</Link> to see the real ones here.</p>}
+      {skipped && <p className="mt-3 text-[13px] text-soft">Where readings are missing, the visits made in between are shared equally over that time.</p>}
       {short && !live && <p className="mt-3 text-[13px] text-soft">Undertick's readings for this game start on {fmtDate(s!.historyFrom! * 1000)}. <PastNote s={s!} metric={metric} /></p>}
-      {metric === "visits" && s?.points.some((p) => p.average) && <p className="mt-3 text-[13px] text-soft">When some time passes between two readings, for example with Undertick closed, the next point is the average for that time, not all of its visits together.</p>}
-      {table && !live && s && <div className="mt-3 max-h-72 overflow-auto"><table className="data num"><thead><tr><th className="text-left">When</th><th className="text-right">Average players</th><th className="text-right">High</th><th className="text-right">Visits</th>{sales && <th className="text-right">Est. purchases per hour</th>}</tr></thead><tbody>{[...(s?.points ?? [])].reverse().map((p) => <tr key={p.t}><td>{new Date(p.t * 1000).toLocaleString("en-US", dayScale ? { dateStyle: "medium" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</td><td className="text-right">{fmtInt(p.avg)}</td><td className="text-right">{fmtInt(p.max)}</td><td className="text-right">{p.visits === null ? "–" : fmtVisits(p.visits)}{p.average && " on average"}</td>{sales && <td className="text-right">{rate === null ? "–" : fmtRate(p.avg * rate)}</td>}</tr>)}
+      {table && !live && s && <div className="mt-3 max-h-72 overflow-auto"><table className="data num whitespace-nowrap"><thead><tr><th className="text-left">When</th><th className="text-right">Average players</th><th className="text-right">High</th><th className="text-right">Visits</th>{sales && <th className="text-right">Est. purchases per hour</th>}</tr></thead><tbody>{[...(s?.points ?? [])].reverse().map((p) => <tr key={p.t}><td>{new Date(p.t * 1000).toLocaleString("en-US", dayScale ? { dateStyle: "medium" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</td><td className="text-right">{fmtInt(p.avg)}</td><td className="text-right">{fmtInt(p.max)}</td><td className="text-right">{p.visits === null ? "–" : fmtVisits(p.visits)}{p.average && " on average"}</td>{sales && <td className="text-right">{rate === null ? "–" : fmtRate(p.avg * rate)}</td>}</tr>)}
         {metric === "avg" && [...s!.pastPlayers].reverse().map((p) => <tr key={`${p.t}${p.record}`}><td>{fmtDate(p.t * 1000)}, {p.source}</td><td className="text-right">{p.record ? "–" : fmtInt(p.players)}</td><td className="text-right">{p.record ? fmtInt(p.players) : "–"}</td><td className="text-right">–</td></tr>)}
         {metric === "visits" && [...s!.pastVisits].reverse().map((p) => <tr key={p.from}><td>{fmtDate(p.from * 1000)} to {fmtDate(p.to * 1000)}</td><td className="text-right">–</td><td className="text-right">–</td><td className="text-right">{fmtInt((p.perDay * s!.bucketSec) / 86_400)} on average</td></tr>)}</tbody></table></div>}
     </section>
@@ -158,7 +161,7 @@ function PastNote({ s, metric }: { s: Series; metric: Metric }) {
   return <>{read && "The dots before that are single readings made by others. The dotted line only joins them, players may have been higher or lower in between. "}{top && "The diamond is the highest peak anyone has reported. "}{from}</>;
 }
 
-export function GamePicker({ exclude, onPick, up = true }: { up?: boolean; exclude: number[]; onPick: (g: ExplorerRow) => void }) {
+export function GamePicker({ exclude, onPick, up = true, label = "Compare with another game" }: { up?: boolean; label?: string; exclude: number[]; onPick: (g: ExplorerRow) => void }) {
   const [q, setQ] = useState(""), [term, setTerm] = useState("");
   useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 220); return () => clearTimeout(t); }, [q]);
   const r = useQuery({ queryKey: ["pick", term], enabled: term.length > 1, queryFn: () => api<ExplorerPage>(`/api/explorer?limit=8&q=${encodeURIComponent(term)}`) });
@@ -166,7 +169,7 @@ export function GamePicker({ exclude, onPick, up = true }: { up?: boolean; exclu
   const pick = (g: ExplorerRow) => { onPick(g); setQ(""); setTerm(""); };
   return (
     <div className="relative">
-      <input type="search" className="ctl w-68 max-w-full" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); else if (e.key === "Enter" && rows[0] && q.trim() === term) pick(rows[0]); }} placeholder="Compare with another game" aria-label="Find a game to compare" />
+      <input type="search" className="ctl w-68 max-w-full" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); else if (e.key === "Enter" && rows[0] && q.trim() === term) pick(rows[0]); }} placeholder={label} aria-label={label} />
       {rows.length > 0 && <ul className={`absolute ${up ? "bottom-full mb-1" : "top-full mt-1"} left-0 z-20 w-72 animate-rise overflow-hidden rounded-xl border border-line bg-raise p-1`}>{rows.map((g) => <li key={g.id}><button type="button" className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-line" onClick={() => pick(g)}><GameIcon g={g} size={28} /><span className="min-w-0 flex-1 truncate">{g.name}</span><span className="num text-[13px] text-soft">{fmtCompact(g.playing)}</span></button></li>)}</ul>}
     </div>
   );
@@ -176,6 +179,9 @@ function RevenuePanel({ g, place, hasStore, earning }: { g: ExplorerRow; place: 
   const [month, setMonth] = useState(false), k = month ? 30 : 1, r = g.rev;
   const ranked = earning !== null && r !== null && r.factor !== null;
   const all = r && earnedSinceRelease({ ...g, visitsDay: g.earned?.pace ?? g.visitsDay, ageDays: ageInDays(g.createdAt), day: g.earned?.day ?? r.mid, ranked }), young = !!all && all.recent.days < RECENT_DAYS;
+  // Al passo di oggi le visite di sempre starebbero in meno di un anno: chiamarle "ultimi 12 mesi" sarebbe falso.
+  const pace = g.earned?.pace ?? g.visitsDay ?? 0, early = !!all && !young && pace > 0 && all.before.visits < 1;
+  const n = all && pace > 0 ? Math.round(all.recent.visits / pace) : 0, paceDays = n < 1 ? "less than a day" : n === 1 ? "one day" : `${fmtInt(n)} days`;
   const factor = formatFactor(g.genre, g.sub), pc = (v: number) => `${(v * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
   const row = (label: string, value: string, note: string) => <tr key={label}><td className="!pl-0">{label}</td><td className="num whitespace-nowrap text-right font-medium">{value}</td><td className="hidden !pr-0 text-soft sm:table-cell">{note}</td></tr>;
   return (
@@ -206,7 +212,7 @@ function RevenuePanel({ g, place, hasStore, earning }: { g: ExplorerRow; place: 
           <p className="num mt-3 text-[34px] font-semibold leading-none tracking-tight">{fmtUsd(all.mid)}</p>
           <p className="num mt-2 text-soft">estimate, between {fmtUsd(all.low)} and {fmtUsd(all.high)}, for {fmtCompact(g.visits)} visits since release.</p>
           <table className="data mt-4"><caption className="pb-2 text-left font-medium">How we get there</caption><tbody>
-            {row(young ? "Since release" : "Last 12 months", fmtUsd(all.recent.usd), `${fmtCompact(all.recent.visits)} visits, at ${fmtUsd(g.earned?.day ?? r.mid)} a day, the average of our daily estimates`)}
+            {row(young || early ? "Since release" : "Last 12 months", fmtUsd(all.recent.usd), (young || early) && pace > 0 ? `${fmtCompact(all.recent.visits)} visits, as many as ${paceDays} at the recent pace, ${fmtUsd(g.earned?.day ?? r.mid)} a day` : `${fmtCompact(all.recent.visits)} visits, at ${fmtUsd(g.earned?.day ?? r.mid)} a day, the average of our daily estimates`)}
             {all.before.visits >= 1 && row(young ? "Busier days before" : "Before that", fmtUsd(all.before.usd), `${fmtCompact(all.before.visits)} visits, ${r.factor === null ? "at the usual rate for this kind of game" : "halfway between the recent rate and the usual one for this kind of game"}`)}
           </tbody></table>
           <p className="mt-3 text-[13px] text-soft">The visits are real, counted by Roblox since release. What a visit earned in the past is not published, so an old game may have made quite a bit more or less.</p>
