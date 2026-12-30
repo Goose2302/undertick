@@ -49,6 +49,15 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(s.points.length).toBeGreaterThanOrEqual(30); expect(s.points.at(-2)!.visits).toBe(10);
     for (const c of s.points) expect(c.avg).toBeLessThanOrEqual(c.max);
   });
+  it("divide le visite fatte a sito chiuso fra gli intervalli saltati", async () => {
+    await enqueueUniverses(db, [61], "manual");
+    const noon = Math.floor(now / (24 * HOUR)) * 24 * HOUR - 12 * HOUR; // ieri a mezzogiorno UTC: gli intervalli non dipendono dall'ora della prova
+    for (const [h, visits] of [[-168, 1000], [0, 71_000], [1, 71_500]] as const) await ingestBatch(db, [61], [snap(61, 100, { visits })], new Date(noon + h * HOUR));
+    const of = async (tf: "30d" | "ALL") => (await series(db, 61, tf))!.points.map((p) => p.visits);
+    expect(await of("ALL")).toEqual([null, 10_071]); // sette giorni, 70.500 visite: non un giorno solo da 70.500
+    expect((await of("30d"))[1]).toBeLessThan(2000);
+    await db.query("DELETE FROM universes WHERE universe_id=61");
+  });
   it("stima il totale dall'uscita e lo riempie per chi aggiorna, giochi vuoti compresi", async () => {
     const earned = async () => (await explorer(db, P({ sort: "earned" }))).rows.map((x) => [x.id, x.earned!.mid] as const);
     const before = await earned();

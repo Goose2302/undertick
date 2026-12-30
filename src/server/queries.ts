@@ -416,10 +416,11 @@ export async function series(db: Db, id: number, tf: Timeframe): Promise<Series 
   const rows = await db.query<{ t: number; max: number; avg: number; v: number | null }>(
     `SELECT extract(epoch FROM date_bin(make_interval(secs => $3::float8), ${t}, timestamptz '2001-01-01 00:00:00+00'))::float8 AS t, ${agg}
      FROM ${spec.table} WHERE universe_id=$1 AND ${t} >= to_timestamp($2::float8) GROUP BY 1 ORDER BY 1`, [id, from, bucketSec]);
-  let prev: number | null = null;
+  // Undertick può restare chiuso per giorni: le visite arrivate nel frattempo si dividono fra gli intervalli saltati, altrimenti sembrano di uno solo.
+  let prev: { t: number; v: number } | null = null;
   const points: Point[] = rows.map((r) => {
-    const v = num(r.v), visits = v !== null && prev !== null ? Math.max(0, v - prev) : null;
-    if (v !== null) prev = v;
+    const v = num(r.v), t = Number(r.t), visits = v !== null && prev !== null ? Math.round(Math.max(0, v - prev.v) / Math.max(1, Math.round((t - prev.t) / bucketSec))) : null;
+    if (v !== null) prev = { t, v };
     return { t: Number(r.t), avg: Number(r.avg), max: Number(r.max), visits };
   });
   const events = (await db.query<{ t: number; kind: GameEvent["kind"]; payload: Record<string, unknown> }>(
