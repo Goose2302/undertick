@@ -54,7 +54,7 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     const noon = Math.floor(now / (24 * HOUR)) * 24 * HOUR - 12 * HOUR; // ieri a mezzogiorno UTC: gli intervalli non dipendono dall'ora della prova
     for (const [h, visits] of [[-168, 1000], [0, 71_000], [1, 71_500]] as const) await ingestBatch(db, [61], [snap(61, 100, { visits })], new Date(noon + h * HOUR));
     const of = async (tf: "30d" | "ALL") => (await series(db, 61, tf))!.points.map((p) => p.visits);
-    expect(await of("ALL")).toEqual([null, 10_071]); // sette giorni, 70.500 visite: non un giorno solo da 70.500
+    expect(await of("ALL")).toEqual([null, expect.closeTo(70_500 / 169 * 24, 0)]); // 70.500 visite in 169 ore: non un giorno solo da 70.500
     expect((await of("30d"))[1]).toBeLessThan(2000);
     await db.query("DELETE FROM universes WHERE universe_id=61");
   });
@@ -255,6 +255,22 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(after.earned!.day).toBeCloseTo(earningAtRank(1) + (earningAtRank(3) - earningAtRank(1)) / 9, 4);
     expect(after.earned!.mid / before.earned!.mid).toBeGreaterThan(0.9); expect(after.earned!.mid).toBeLessThan(before.earned!.mid);
     await rank([3]); await db.query("DELETE FROM universes WHERE universe_id IN (901,902,903)");
+  });
+  it("dopo giorni a computer spento il grafico delle visite mostra la media e non un picco", async () => {
+    const start = Math.floor(now / DAY) * DAY - 6 * DAY; // mezzanotte UTC, così i giorni non dipendono dall'ora della prova
+    await enqueueUniverses(db, [910], "manual");
+    for (const h of [0, 12, 23, 47, 143]) await ingestBatch(db, [910], [snap(910, 500, { visits: 1_000_000 + h * 1000 })], new Date(start + h * HOUR)); // 1.000 visite l'ora, 3 giorni mancanti
+    for (const tf of ["6m", "ALL"] as const) {
+      const p = (await series(db, 910, tf))!.points;
+      expect(p.map((x) => x.average)).toEqual([false, false, true]);
+      expect(p[1]!.visits).toBeCloseTo(24_000, 0); expect(p[2]!.visits).toBeCloseTo(24_000, 0);
+    }
+    // Da lunedì all'alba a martedì sera: nessun giorno saltato, ma quasi due giorni di visite.
+    await enqueueUniverses(db, [911], "manual");
+    for (const h of [0, 46]) await ingestBatch(db, [911], [snap(911, 500, { visits: 1_000_000 + h * 1000 })], new Date(start + h * HOUR));
+    const next = (await series(db, 911, "ALL"))!.points[1]!;
+    expect(next.visits).toBeCloseTo(24_000, 0); expect(next.average).toBe(true);
+    await db.query("DELETE FROM universes WHERE universe_id IN (910,911)");
   });
   it("tiene il picco più alto con la sua ora e lo distingue da quello pubblicato da altri", async () => {
     const get = async (id: number) => (await gameDetail(db, id, "24h"))!.game;
