@@ -41,6 +41,19 @@ describe("RobloxSource", () => {
     expect(r[0]).toMatchObject({ playing: 7, upVotes: null });
   });
 });
+describe("RobloxSource, gruppi", () => {
+  it("riconosce il proprietario dal gruppo e non dal rango", async () => {
+    const asked: string[] = [];
+    const f = async (u: string | URL | Request) => {
+      asked.push(String(u));
+      return String(u).includes("/groups/roles")
+        ? json({ data: [[10, 1], [10, 5], [11, 255], [12, 255], [13, 1]].map(([id, rank]) => ({ group: { id }, role: { rank } })) })
+        : json({ data: [{ id: 10, owner: { id: 7, type: "User" } }, { id: 11, owner: { id: 7, type: "User" } }, { id: 12, owner: { id: 8, type: "User" } }, { id: 13, owner: null }] });
+    };
+    expect(await new RobloxSource(new RobloxHttp({ ...clock(), fetch: f as typeof fetch })).ownedGroups(7)).toEqual([10, 11]);
+    expect(asked[1]).toMatch(/groupIds=10,11,12,13$/);
+  });
+});
 describe("RobloxSource, classifiche e prezzi", () => {
   it("legge tutte le pagine delle classifiche", async () => {
     const f = async (u: string | URL | Request) => String(u).endsWith("sortsPageToken=")

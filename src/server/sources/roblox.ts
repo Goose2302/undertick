@@ -114,10 +114,21 @@ export class RobloxSource implements CatalogSource {
     return out;
   }
 
+  /**
+   * I gruppi di cui l'utente è proprietario. Il rango non basta: dopo l'unificazione dei ruoli il proprietario
+   * può avere un rango qualsiasi (visto 1 invece di 255 il 31 dicembre 2026), quindi si legge il proprietario del gruppo.
+   */
   async ownedGroups(userId: number): Promise<number[]> {
-    const { data } = await this.http.json<{ data?: { group: { id: number }; role: { rank: number } }[] }>(
+    const { data } = await this.http.json<{ data?: { group: { id: number } }[] }>(
       `https://groups.roblox.com/v2/users/${userId}/groups/roles`, LANE.groups);
-    return (data.data ?? []).filter((g) => g.role.rank === 255).map((g) => g.group.id);
+    const ids = [...new Set((data.data ?? []).map((g) => g.group.id))]; // con più ruoli un gruppo può tornare più volte
+    const out: number[] = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data } = await this.http.json<{ data?: { id: number; owner?: { id?: number; type?: string } | null }[] }>(
+        `https://groups.roblox.com/v2/groups?groupIds=${ids.slice(i, i + 100).join(",")}`, LANE.groups);
+      out.push(...(data.data ?? []).filter((g) => g.owner?.type === "User" && g.owner.id === userId).map((g) => g.id));
+    }
+    return out;
   }
 
   async search(query: string, pages = 1): Promise<FoundGame[]> {

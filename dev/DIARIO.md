@@ -12,6 +12,7 @@
 - Grafici: dove mancano letture per molto tempo, per esempio con Undertick chiuso, la linea è tratteggiata e una riga lo spiega. Prima sembrava un andamento letto davvero. Il grafico delle visite dice ogni quanto sono contate (ogni 4 ore, al giorno).
 - Compare, Launches e scheda creator: Invio premuto prima dei risultati non va più perso, e se nessun gioco corrisponde lo si legge. In Compare e Live, sul telefono, i nomi dei giochi vanno su due righe.
 - Genres: nel grafico non compaiono più i generi con meno di 10 giochi attivi, che segnavano 0% per uno o due giochi.
+- My Games: quando si collega una chiave, trova di nuovo tutti i gruppi di cui si è proprietari. Roblox ha cambiato i ranghi dei gruppi e alcuni venivano saltati. Chi ha già collegato la chiave e non vede i giochi di un gruppo può collegarla di nuovo.
 
 ## Idee
 
@@ -53,6 +54,11 @@
 - Vuoti nei grafici: la soglia sta in `src/lib/gaps.ts` e si adatta al ritmo di lettura del gioco. Se cambia la frequenza in `planner.ts` va rivista.
 - `/api/charts` manda circa 500 KB per una classifica sola (misurato il 30 dicembre 2026): da alleggerire.
 - Letture pesanti uguali per tutti (`home`, `overview`, `launches`, `lifespan`): passano da `remember` in `src/server/api.ts`, che le tiene da 10 a 60 secondi. Ancora da alleggerire: `/api/launches` manda circa 500 KB, `/api/home` impiega circa mezzo secondo la prima volta (misurato il 29 dicembre 2026).
+- Eventi, controllo del 31 dicembre 2026. Tutte le API pubbliche che usiamo rispondono come prima, tranne i ranghi dei gruppi (corretto: il proprietario si legge da `groups.roblox.com/v2/groups`, mai dal rango 255; devforum.roblox.com/t/4861700). Cose da sapere:
+  - Dal 12 gennaio 2027 i game pass non portano più il campo `creator`: non lo usiamo, non aggiungerlo. Dal 21 gennaio `ProductId` vale 0 per pass e oggetti in `GetProductInfoAsync`: riguarda Luau, non noi. Fonti: devforum.roblox.com/t/62889/129 e /t/5027794
+  - Roblox chiede l'accesso per sempre più API (amici, presenza, preferiti dall'8 gennaio, inventario dal 15 gennaio). Nessuna è nostra. Se toccasse a `games.roblox.com`, la raccolta si fermerebbe: ricontrollare quell'elenco ogni giovedì.
+  - Giftsplosion finisce il 31 dicembre alle 18 ora italiana, scatole apribili fino al 1 gennaio alle 18 (orari da outputlag.com, non da Roblox). Nei primi giorni di gennaio un calo dei giochi partner può venire da lì e non dal gioco.
+  - Dopo il riassunto del 18 dicembre non ho trovato altri annunci ufficiali; l'elenco aggiornato del DevForum non era leggibile. Da riguardare il 7 gennaio.
 
 ## Scartate da Andrea
 
