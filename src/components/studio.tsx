@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "@/lib/api-client";
+import { useEnterPick } from "@/lib/enter";
 import { fmtAge, fmtCompact, fmtDate, fmtInt, fmtUsd } from "@/lib/format";
 import { HIT_PLAYERS } from "@/lib/launch";
 import { sound } from "@/lib/sound";
@@ -146,9 +147,10 @@ function CreatorPicker({ exclude, onPick }: { exclude: string; onPick: (k: Creat
   const r = useQuery({ queryKey: ["pick-creator", term], enabled: term.length > 1, queryFn: () => api<CreatorPage>(`/api/creators?limit=8&q=${encodeURIComponent(term)}`) });
   const rows = term.length > 1 ? (r.data?.rows ?? []).filter((c) => keyOf(c) !== exclude).slice(0, 6) : [];
   const pick = (c: CreatorKey) => { onPick({ type: c.type, id: c.id }); setQ(""); setTerm(""); };
+  const first = useEnterPick(q.trim() === term && !r.isPending, rows[0], pick);
   return (
     <div className="relative">
-      <input type="search" className="ctl w-68 max-w-full" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); else if (e.key === "Enter" && rows[0] && q.trim() === term) pick(rows[0]); }} placeholder={label} aria-label={label} />
+      <input type="search" className="ctl w-68 max-w-full" value={q} maxLength={80} onChange={(e) => { setQ(e.target.value); first.cancel(); }} onKeyDown={(e) => { if (e.key === "Escape") { setQ(""); first.cancel(); } else if (e.key === "Enter" && q.trim().length > 1) first.enter(); }} placeholder={label} aria-label={label} />
       {rows.length > 0 && <ul className="absolute top-full left-0 z-20 mt-1 w-72 animate-rise overflow-hidden rounded-xl border border-line bg-raise p-1">{rows.map((c) => <li key={keyOf(c)}><button type="button" className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-line" onClick={() => pick(c)}><GameIcon g={c.top} size={28} /><span className="min-w-0 flex-1"><span className="block truncate">{c.name}</span><span className="block truncate text-[13px] text-soft">{n(c.games, "game")}</span></span><span className="num text-[13px] text-soft">{fmtCompact(c.playing)}</span></button></li>)}</ul>}
       {term.length > 1 && r.isSuccess && !rows.length && <p role="status" className="absolute top-full left-0 z-20 mt-1 w-72 rounded-xl border border-line bg-raise p-3 text-[13px] text-soft">No other creator matches.</p>}
     </div>

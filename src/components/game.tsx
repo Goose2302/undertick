@@ -5,7 +5,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
+import { useEnterPick } from "@/lib/enter";
 import { fmtAge, fmtAgo, fmtCompact, fmtDate, fmtInt, fmtPeriod, fmtRate, fmtUsd } from "@/lib/format";
+import { everyLabel, hasGaps } from "@/lib/gaps";
 import { playersBefore, visitsBefore } from "@/lib/past";
 import { launchAge } from "@/lib/launch";
 import { useLive } from "@/lib/live-store";
@@ -104,7 +106,7 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
     });
     // Le vendite seguono la stima di oggi: sul passato non direbbero niente di vero.
     const before = !h || metric === "sales" ? undefined : metric === "avg" ? playersBefore(h.pastPlayers, data[0]) : visitsBefore(h.pastVisits, h.bucketSec);
-    return { key: String(x.id), name: x.name, color: COLORS[x.slot]!, data, before };
+    return { key: String(x.id), name: x.name, color: COLORS[x.slot]!, data, before, bucketSec: h?.bucketSec };
   }), [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = qs[0]?.data, main = lines[0]!.data, vals = main.map((p) => p[1]);
   const old = lines.some((l) => l.before);
@@ -121,7 +123,7 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
       </div>
       {live && <LiveChart id={g.id} name={g.name} span={live} />}
       {sales && <SalesNow g={g} />}
-      {!live && vals.length > 1 && <p className="num mt-4 flex flex-wrap gap-x-5 text-[13px] text-soft">{old && s?.historyFrom && <span>Since {fmtDate(s.historyFrom * 1000)}</span>}{([["High", Math.max(...vals)], ["Average", vals.reduce((a, b) => a + b, 0) / vals.length], ["Low", Math.min(...vals)]] as const).map(([l, v]) => <span key={l}>{l} <b className="font-semibold text-ink">{num(v)}</b></span>)}</p>}
+      {!live && s && (vals.length > 1 || (metric === "visits" && (vals.length > 0 || old))) && <p className="num mt-4 flex flex-wrap gap-x-5 text-[13px] text-soft">{metric === "visits" && <span className="text-ink">Visits every {everyLabel(s.bucketSec)}</span>}{vals.length > 1 && old && s.historyFrom && <span>Since {fmtDate(s.historyFrom * 1000)}</span>}{vals.length > 1 && ([["High", Math.max(...vals)], ["Average", vals.reduce((a, b) => a + b, 0) / vals.length], ["Low", Math.min(...vals)]] as const).map(([l, v]) => <span key={l}>{l} <b className="font-semibold text-ink">{num(v)}</b></span>)}</p>}
       {!live && <div className="mt-2">
         {qs[0]?.isError ? <LoadError what="The history" error={qs[0].error!} retry={() => void qs[0]!.refetch()} />
           : s && main.length < 2 && !old ? <p className="grid h-[340px] place-items-center text-center text-soft">{sales && rate === null ? "There is no estimate to draw without players or a recent reading." : metric === "visits" ? "Counting visits takes more readings. Undertick reads the biggest games every 5 minutes." : "There is only one reading so far. The curve builds up with the next ones."}</p>
@@ -132,6 +134,7 @@ function History({ g, others, toggle, metric, setMetric }: { g: ExplorerRow; oth
         {others.length < 3 && <GamePicker exclude={all.map((x) => x.id)} onPick={toggle} />}
         {!live && <button type="button" className="ctl ml-auto" aria-pressed={table} onClick={() => setTable(!table)}>Table</button>}
       </div>
+      {!live && metric !== "visits" && s && lines.some(hasGaps) && <p className="mt-3 text-[13px] text-soft">The dashed line joins two readings with none in between, for example while Undertick was closed.</p>}
       {sales && <p className="mt-3 text-[13px] text-soft">This is an estimate: today's revenue estimate divided by a typical purchase of {fmtInt(basket(g.passMedian))} Robux, following the players online. Roblox does not publish sales of other people's games. If this game is yours, connect it in <Link className="underline" href="/my-games">My Games</Link> to see the real ones here.</p>}
       {skipped && <p className="mt-3 text-[13px] text-soft">Where readings are missing, the visits made in between are shared equally over that time.</p>}
       {short && !live && <p className="mt-3 text-[13px] text-soft">Undertick's readings for this game start on {fmtDate(s!.historyFrom! * 1000)}. <PastNote s={s!} metric={metric} /></p>}
@@ -164,10 +167,12 @@ export function GamePicker({ exclude, onPick, up = true, label = "Compare with a
   const r = useQuery({ queryKey: ["pick", term], enabled: term.length > 1, queryFn: () => api<ExplorerPage>(`/api/explorer?limit=8&q=${encodeURIComponent(term)}`) });
   const rows = term.length > 1 ? (r.data?.rows ?? []).filter((x) => !exclude.includes(x.id)).slice(0, 6) : [];
   const pick = (g: ExplorerRow) => { onPick(g); setQ(""); setTerm(""); };
+  const first = useEnterPick(q.trim() === term && !r.isPending, rows[0], pick);
   return (
     <div className="relative">
-      <input type="search" className="ctl w-68 max-w-full" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); else if (e.key === "Enter" && rows[0] && q.trim() === term) pick(rows[0]); }} placeholder={label} aria-label={label} />
+      <input type="search" className="ctl w-68 max-w-full" value={q} maxLength={80} onChange={(e) => { setQ(e.target.value); first.cancel(); }} onKeyDown={(e) => { if (e.key === "Escape") { setQ(""); first.cancel(); } else if (e.key === "Enter" && q.trim().length > 1) first.enter(); }} placeholder={label} aria-label={label} />
       {rows.length > 0 && <ul className={`absolute ${up ? "bottom-full mb-1" : "top-full mt-1"} left-0 z-20 w-72 animate-rise overflow-hidden rounded-xl border border-line bg-raise p-1`}>{rows.map((g) => <li key={g.id}><button type="button" className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-line" onClick={() => pick(g)}><GameIcon g={g} size={28} /><span className="min-w-0 flex-1 truncate">{g.name}</span><span className="num text-[13px] text-soft">{fmtCompact(g.playing)}</span></button></li>)}</ul>}
+      {term.length > 1 && r.isSuccess && !rows.length && <p role="status" className={`absolute ${up ? "bottom-full mb-1" : "top-full mt-1"} left-0 z-20 w-72 rounded-xl border border-line bg-raise p-3 text-[13px] text-soft`}>No other game in the catalog matches.</p>}
     </div>
   );
 }

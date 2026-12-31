@@ -56,7 +56,7 @@ export function Live() {
                 <Link href={`/games/${g.id}`} className="group grid grid-cols-[1.5rem_40px_minmax(0,1fr)] items-center gap-3">
                   <span className="num text-right text-soft">{i + 1}</span><GameIcon g={g} size={40} />
                   <span className="relative block h-10 overflow-hidden rounded-lg bg-raise/60"><motion.span className="absolute inset-y-0 left-0 rounded-lg bg-gradient-to-r from-[#1d4f6e] to-[#3a9fd4] shadow-[0_0_22px_rgb(58_159_212/.35)] transition-[filter] group-hover:brightness-125" initial={{ width: 0 }} animate={{ width: `${Math.max(2, (n / max) * 100)}%` }} transition={{ type: "spring", stiffness: 70, damping: 20 }} />
-                    <span className="absolute inset-0 flex items-center justify-between gap-3 px-3 [text-shadow:0_1px_4px_rgb(0_0_0/.75)]"><b className="truncate font-semibold">{g.name}</b><b className="num font-semibold"><Count value={n} format={fmtInt} /></b></span></span>
+                    <span className="absolute inset-0 flex items-center justify-between gap-3 px-3 [text-shadow:0_1px_4px_rgb(0_0_0/.75)]"><b className="min-w-0 font-semibold max-sm:line-clamp-2 max-sm:text-[13px] max-sm:leading-tight sm:truncate">{g.name}</b><b className="num font-semibold"><Count value={n} format={fmtInt} /></b></span></span>
                 </Link></motion.li>))}</ol>
           </section>
           <section className="panel overflow-hidden p-5"><h2 className="text-[16px] font-semibold">Latest moves in the top 100</h2>

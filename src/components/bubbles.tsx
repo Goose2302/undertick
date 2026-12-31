@@ -9,13 +9,15 @@ import { fmtCompact, fmtInt } from "@/lib/format";
 import type { GenreRow } from "@/lib/types";
 
 use([ScatterChart, GridComponent, TooltipComponent, LabelLayout, CanvasRenderer]);
+/** Sotto questa soglia la quota ai giochi nuovi la decide un gioco solo: "0%" o "100%" non direbbe niente del genere. */
+const MIN_ACTIVE = 10;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function Bubbles({ rows }: { rows: GenreRow[] }) {
   const box = useRef<HTMLDivElement>(null), chart = useRef<EChartsType | null>(null);
   useEffect(() => { const c = init(box.current!); chart.current = c; const ro = new ResizeObserver(() => c.resize()); ro.observe(box.current!); return () => { ro.disconnect(); c.dispose(); chart.current = null; }; }, []);
   useEffect(() => {
-    const data = [...rows].filter((g) => g.active > 0).sort((a, b) => b.playing - a.playing).slice(0, 40), max = data[0]?.playing ?? 1, axis = { nameTextStyle: { color: "#9aa3b2" }, axisLine: { lineStyle: { color: "#333947" } }, axisTick: { show: false }, splitLine: { lineStyle: { color: "#1f232d" } } };
+    const data = [...rows].filter((g) => g.active >= MIN_ACTIVE).sort((a, b) => b.playing - a.playing).slice(0, 40), max = data[0]?.playing ?? 1, axis = { nameTextStyle: { color: "#9aa3b2" }, axisLine: { lineStyle: { color: "#333947" } }, axisTick: { show: false }, splitLine: { lineStyle: { color: "#1f232d" } } };
     chart.current?.setOption({
       animation: !matchMedia("(prefers-reduced-motion: reduce)").matches, animationDuration: 900, animationEasing: "elasticOut", animationDelay: (i: number) => i * 25, textStyle: { fontFamily: getComputedStyle(document.body).fontFamily },
       grid: { left: 8, right: 30, top: 78, bottom: 30, outerBoundsMode: "same", outerBoundsContain: "axisLabel" },

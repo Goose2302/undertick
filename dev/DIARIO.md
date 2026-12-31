@@ -9,6 +9,9 @@
 - Testi più onesti: Lifespan dice quando i giochi sono troppo pochi per essere sicuri, All earned non chiama più "ultimi 12 mesi" le visite di sempre, niente più "-0%" nel grafico live.
 - Visite nei grafici: dopo giorni a sito chiuso, le visite di tutta la pausa finivano in un giorno solo (RIVALS: 169 milioni invece di circa 24). Ora si dividono sul tempo passato, e una riga sotto il grafico lo dice.
 - Compare: niente coppa quando due giochi mostrano lo stesso valore; sul telefono i nomi delle righe restano fermi mentre si scorre. In Trending i nomi lunghi vanno su due righe.
+- Grafici: dove mancano letture per molto tempo, per esempio con Undertick chiuso, la linea è tratteggiata e una riga lo spiega. Prima sembrava un andamento letto davvero. Il grafico delle visite dice ogni quanto sono contate (ogni 4 ore, al giorno).
+- Compare, Launches e scheda creator: Invio premuto prima dei risultati non va più perso, e se nessun gioco corrisponde lo si legge. In Compare e Live, sul telefono, i nomi dei giochi vanno su due righe.
+- Genres: nel grafico non compaiono più i generi con meno di 10 giochi attivi, che segnavano 0% per uno o due giochi.
 
 ## Idee
 
@@ -47,6 +50,7 @@
 - Stili: le regole generali per `button`, `select` e `input` stanno in `@layer base`. Fuori da lì vincono sulle classi Tailwind e colori e dimensioni scritti sui pulsanti non si vedono (corretto il 28 dicembre 2026).
 - Al primo avvio la media dei successi in Names passa dal 15% all'11% in cinque minuti, mentre arrivano le letture nuove: stesso limite di Launches qui sopra.
 - Names: i successi sono i giochi sopra 1.000 giocatori all'ultima lettura, come in Launches, quindi le percentuali cambiano un po' con l'ora. Una parola si colora solo con uno scarto netto (`against` in `src/lib/names.ts`).
+- Vuoti nei grafici: la soglia sta in `src/lib/gaps.ts` e si adatta al ritmo di lettura del gioco. Se cambia la frequenza in `planner.ts` va rivista.
 - `/api/charts` manda circa 500 KB per una classifica sola (misurato il 30 dicembre 2026): da alleggerire.
 - Letture pesanti uguali per tutti (`home`, `overview`, `launches`, `lifespan`): passano da `remember` in `src/server/api.ts`, che le tiene da 10 a 60 secondi. Ancora da alleggerire: `/api/launches` manda circa 500 KB, `/api/home` impiega circa mezzo secondo la prima volta (misurato il 29 dicembre 2026).
 

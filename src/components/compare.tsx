@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtAge, fmtCompact, fmtInt, fmtPct, fmtUsd } from "@/lib/format";
+import { hasGaps } from "@/lib/gaps";
 import { playersBefore } from "@/lib/past";
 import { sound } from "@/lib/sound";
 import { TIMEFRAMES, type ExplorerRow, type Series, type Timeframe } from "@/lib/types";
@@ -39,17 +40,17 @@ export function Compare() {
   const stamp = hist.map((h) => h.dataUpdatedAt).join() + key;
   const lines = useMemo(() => ids.map((id, i) => {
     const h = hist[i]?.data, data = (h?.points ?? []).map((p) => [p.t * 1000, Math.round(p.avg)] as [number, number]);
-    return { key: String(id), name: h?.name ?? String(id), color: COLORS[i]!, data, before: h && playersBefore(h.pastPlayers, data[0]) };
+    return { key: String(id), name: h?.name ?? String(id), color: COLORS[i]!, data, before: h && playersBefore(h.pastPlayers, data[0]), bucketSec: h?.bucketSec };
   }), [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = <GamePicker up={false} label={start ? "Add a game to compare" : undefined} exclude={ids} onPick={(g) => { sound.play("star"); go(unknown ? [g.id] : [...ids, g.id]); }} />;
   return (
     <main className="space-y-5 px-4 py-6 lg:px-7">
       <div className="relative z-10 flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-[24px] font-semibold tracking-tight">Compare</h1><p className="mt-1 text-soft">Up to four games side by side. The page address keeps your choice, so you can share it.</p></div>{(start || ids.length < 4) && pick}</div>
       {start ? <section className="panel p-6"><h2 className="text-[17px] font-semibold">{unknown ? "These games are not in the catalog" : "Start with a match-up"}</h2><p className="mt-1 text-soft">Search a game above, or open one of these.</p>
-        <div className="mt-4 flex flex-wrap gap-3">{[[0, 1], [2, 3], [4, 5]].map(([a, b]) => { const x = top.data?.top[a!], y = top.data?.top[b!]; return x && y ? <button key={a} type="button" className="ctl flex min-w-0 max-w-full items-center gap-3 !py-2.5" onClick={() => { sound.play("open"); go([x.id, y.id]); }}><GameIcon g={x} size={32} /><span className="min-w-0 max-w-32 truncate">{x.name}</span><span className="text-soft">and</span><GameIcon g={y} size={32} /><span className="min-w-0 max-w-32 truncate">{y.name}</span></button> : null; })}</div></section>
+        <div className="mt-4 flex flex-wrap gap-3">{[[0, 1], [2, 3], [4, 5]].map(([a, b]) => { const x = top.data?.top[a!], y = top.data?.top[b!]; return x && y ? <button key={a} type="button" className="ctl flex min-w-0 max-w-full items-center gap-3 !py-2.5 max-sm:gap-2 max-sm:text-[13px]" onClick={() => { sound.play("open"); go([x.id, y.id]); }}><GameIcon g={x} size={32} /><span className="line-clamp-2 min-w-0 max-w-32 text-left leading-tight wrap-break-word">{x.name}</span><span className="text-soft">and</span><GameIcon g={y} size={32} /><span className="line-clamp-2 min-w-0 max-w-32 text-left leading-tight wrap-break-word">{y.name}</span></button> : null; })}</div></section>
         : q.isError ? <LoadError what="The comparison" error={q.error} retry={() => void q.refetch()} /> : <>
         <div className="panel overflow-x-auto p-5"><div className="grid gap-x-3 sm:gap-x-5" style={{ minWidth: 100 + games.length * 110, gridTemplateColumns: `clamp(92px, 24vw, 170px) repeat(${Math.max(games.length, 1)}, minmax(0, 1fr))` }}>
-          <span className="max-sm:sticky max-sm:-left-5 max-sm:z-10 max-sm:-ml-5 max-sm:bg-panel max-sm:pl-5" />{games.map((g, i) => <motion.div key={g.id} layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }} className="relative pb-4"><Tilt><GameIcon g={g} size={68} /></Tilt><Link href={`/games/${g.id}`} className="mt-1 block truncate font-semibold hover:text-accent">{g.name}</Link><span className="flex items-center gap-2 text-[13px] text-soft"><i className="h-[3px] w-4 rounded" style={{ background: COLORS[ids.indexOf(g.id)] }} /><span className="truncate">{g.creator}</span></span>
+          <span className="max-sm:sticky max-sm:-left-5 max-sm:z-10 max-sm:-ml-5 max-sm:bg-panel max-sm:pl-5" />{games.map((g, i) => <motion.div key={g.id} layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }} className="relative pb-4"><Tilt><GameIcon g={g} size={68} /></Tilt><Link href={`/games/${g.id}`} className="mt-1 line-clamp-2 font-semibold leading-snug wrap-break-word hover:text-accent">{g.name}</Link><span className="flex items-center gap-2 text-[13px] text-soft"><i className="h-[3px] w-4 rounded" style={{ background: COLORS[ids.indexOf(g.id)] }} /><span className="truncate">{g.creator}</span></span>
             <button type="button" aria-label={`Remove ${g.name}`} onClick={() => { sound.play("click"); go(ids.filter((x) => x !== g.id)); }} className="absolute right-0 top-0 p-1.5 text-soft hover:text-ink"><X className="size-4" /></button></motion.div>)}
           {METRICS.map(([label, get, fmt, win], row) => {
             const vs = games.map(get), known = vs.filter((v): v is number => v !== null), max = Math.max(...known.map(Math.abs), 1e-9), top = win === "none" || known.length < 2 ? null : win === "high" ? Math.max(...known) : Math.min(...known);
@@ -60,6 +61,7 @@ export function Compare() {
           })}</div></div>
         <section className="panel p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-[16px] font-semibold">Players over time</h2><div className="seg max-w-full overflow-x-auto" role="group" aria-label="Period">{TIMEFRAMES.map((t, i) => <button key={t} type="button" aria-pressed={tf === t} onClick={() => { sound.play("step", i); setTf(t); }}>{t === "ALL" ? "All" : t}</button>)}</div></div>
           {lines.some((l) => l.data.length > 1 || l.before) ? <Plot lines={lines} height={320} live={tf === "24h"} dayScale={(hist[0]?.data?.bucketSec ?? 0) >= 86_400} label={`Players over ${tf} for ${lines.map((l) => l.name).join(", ")}`} /> : <p className="grid h-[320px] place-items-center text-soft">The curves need at least two readings.</p>}
+          {lines.some(hasGaps) && <p className="mt-3 text-[13px] text-soft">A dashed line joins two readings with none in between, for example while Undertick was closed.</p>}
           {lines.some((l) => l.before) && <p className="mt-3 text-[13px] text-soft">Dots joined by a dotted line are single readings made by others before Undertick, diamonds are the highest peaks reported.<PastSources of={hist.flatMap((h) => h.data?.pastPlayers ?? [])} /></p>}</section>
       </>}
     </main>
