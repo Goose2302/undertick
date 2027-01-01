@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { fmtCompact, fmtPct, fmtPeriod, fmtUsd } from "@/lib/format";
+import { fmtCompact, fmtPct, fmtPeriod, fmtSpan, fmtUsd } from "@/lib/format";
 import { peaksFile, peaksSchema } from "@/server/ingest/peaks";
 import { gunzipSync } from "node:zlib";
 import { pastVisits } from "@/lib/past";
@@ -11,6 +11,9 @@ describe("formati", () => {
     expect(fmtCompact(999)).toBe("999"); expect(fmtCompact(1200)).toBe("1.2k"); expect(fmtCompact(999_999)).toBe("1M");
     expect(fmtCompact(null)).toBe("–"); expect(fmtPct(12.34)).toBe("+12.3%"); expect(fmtPct(1900)).toBe("×20");
     expect([-0.04, 0.04, 0, -0.05].map(fmtPct)).toEqual(["under 0.1%", "under 0.1%", "0%", "-0.1%"]);
+  });
+  it("non arriva mai a 24 ore: da lì in poi sono giorni", () => {
+    expect([30 * 60, 23.9 * 3600, 24 * 3600, 59.9 * 86_400].map(fmtSpan)).toEqual(["1h", "23h", "1d", "59d"]);
   });
   it("non finge precisione sotto il dollaro", () => {
     expect([0, 0.4, 1.2, 12_400, null].map(fmtUsd)).toEqual(["$0", "<$1", "$1", "$12.4k", "–"]);

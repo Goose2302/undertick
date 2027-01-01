@@ -6,11 +6,10 @@ import { LabelLayout } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 import { fmtCompact, fmtInt } from "@/lib/format";
+import { MIN_ACTIVE } from "@/lib/market";
 import type { GenreRow } from "@/lib/types";
 
 use([ScatterChart, GridComponent, TooltipComponent, LabelLayout, CanvasRenderer]);
-/** Sotto questa soglia la quota ai giochi nuovi la decide un gioco solo: "0%" o "100%" non direbbe niente del genere. */
-const MIN_ACTIVE = 10;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function Bubbles({ rows }: { rows: GenreRow[] }) {

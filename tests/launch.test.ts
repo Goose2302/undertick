@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { bench, benchCurve, launchAge, LAUNCH_DAYS, MIN_PEERS, standing, stepOf, verdict, visitsAt, type Start } from "@/lib/launch";
+import { bench, benchCurve, launchAge, LAUNCH_DAYS, MIN_PEERS, paces, standing, stepOf, verdict, visitsAt, type Start } from "@/lib/launch";
 /** 21 successi di 20 giorni, da 1 a 21 milioni di visite. */
 const hits: Start[] = Array.from({ length: 21 }, (_, i) => ({ id: i + 1, age: 20, visits: (i + 1) * 1e6 }));
 
@@ -36,4 +36,9 @@ test("l'età è quella all'ultima lettura e vale solo nei primi 90 giorni", () =
   const g = (d: number) => ({ createdAt: "2026-01-01T00:00:00Z", lastSyncAt: new Date(Date.UTC(2026, 0, 1 + d)).toISOString(), visits: 5 });
   expect(launchAge(g(10))).toBe(10); expect(launchAge(g(LAUNCH_DAYS))).toBe(90); expect(launchAge(g(91))).toBeNull(); expect(launchAge(g(0))).toBeNull();
   expect(launchAge({ ...g(10), visits: null })).toBeNull(); expect(launchAge({ ...g(10), createdAt: null })).toBeNull(); expect(launchAge({ ...g(10), lastSyncAt: null })).toBeNull();
+});
+test("il ritmo di ogni gioco è quello di `bench` senza il gioco stesso", () => {
+  const many: Start[] = Array.from({ length: 60 }, (_, i) => ({ id: i, age: 1 + (i * 37) % 90, visits: ((i * 7919) % 101 + 1) * 1e5 }));
+  const slow = many.map((g) => { const b = bench(many.filter((x) => x.id !== g.id), g.age); return b && g.visits / b.mid; });
+  expect(paces(many, many)).toEqual(slow); expect(slow).toContain(null); expect(slow.some((v) => v !== null)).toBe(true);
 });

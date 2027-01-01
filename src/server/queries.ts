@@ -445,7 +445,7 @@ export async function overview(db: Db): Promise<Overview> {
          count(*) FILTER (WHERE ${TIER_SQL.high})::int AS high, COALESCE(sum(s.playing) FILTER (WHERE ${TIER_SQL.high}),0)::float8 AS high_ccu,
          max(s.last_sync_at) AS last_sync
        FROM universe_stats s JOIN universes u USING (universe_id) WHERE u.gone_at IS NULL`),
-    db.query<{ key: string; value: Record<string, unknown>; at: string }>(`SELECT key, value, at FROM worker_state WHERE key IN ('source','seed')`),
+    db.query<{ key: string; value: Record<string, unknown>; at: string }>(`SELECT key, value, at FROM worker_state WHERE key IN ('source','seed','extra')`),
     db.query<{ genre: string; games: number; ccu: number; rev: number }>(
       `SELECT u.genre, count(*)::int AS games, COALESCE(sum(s.playing),0)::float8 AS ccu, COALESCE(sum(s.rev_mid),0)::float8 AS rev
        FROM universes u JOIN universe_stats s USING (universe_id) WHERE u.genre IS NOT NULL AND u.gone_at IS NULL GROUP BY 1 ORDER BY 3 DESC LIMIT 40`),
@@ -453,12 +453,13 @@ export async function overview(db: Db): Promise<Overview> {
   ]);
   const r = t[0]!;
   const n = (k: string) => Number(r[k] ?? 0);
-  const source = state.find((s) => s.key === "source"), seed = state.find((s) => s.key === "seed")?.value as { done: number; total: number } | undefined;
+  const source = state.find((s) => s.key === "source"), progress = (key: string) => state.find((s) => s.key === key)?.value as { done: number; total: number } | undefined, seed = progress("seed");
+  const loading = [seed, progress("extra")].find((p) => p && p.done < p.total);
   return {
     tiers: { zero: { games: n("zero"), ccu: 0 }, low: { games: n("low"), ccu: n("low_ccu") }, mid: { games: n("mid"), ccu: n("mid_ccu") }, high: { games: n("high"), ccu: n("high_ccu") } },
     dormant: n("dormant"), dead: n("dead"), games: n("games"), pending: n("pending"), ccu: n("ccu"), visitsDay: n("visits_day"), creators: n("creators"),
     lastSyncAt: iso(r.last_sync), source: source ? { ok: source.value.ok as boolean, message: source.value.message as string, at: iso(source.at)! } : null,
-    seed: seed && seed.done < seed.total ? { done: seed.done, total: seed.total } : null,
+    seed: loading ? { done: loading.done, total: loading.total, first: loading === seed } : null,
     genres: genres.map((g) => ({ name: g.genre, games: Number(g.games), ccu: Number(g.ccu), rev: Number(g.rev) })),
     market: market.map((m) => ({ t: Number(m.t), ccu: Number(m.ccu), games: Number(m.games) })),
   };

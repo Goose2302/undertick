@@ -13,6 +13,8 @@ export function marketLine(points: Overview["market"], now: number): { data: [ms
   return { data, fresh: !!last && now / 1000 - last.t <= MARKET_GAP };
 }
 
+/** Sotto questa soglia le quote le decidono uno o due giochi: "0%" o "100%" non direbbe niente del genere. */
+export const MIN_ACTIVE = 10;
 /** Oltre questa quota ai primi tre giochi, "aperto" vorrebbe dire solo che uno dei tre è uscito da poco. */
 export const MAX_TOP_SHARE = 50;
 /** I generi dove i giochi nuovi trovano davvero pubblico, dal più aperto. */

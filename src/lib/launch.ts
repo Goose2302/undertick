@@ -33,6 +33,16 @@ export function bench(hits: readonly Start[], day: number): Bench | null {
   return v.length < MIN_PEERS ? null : { n: v.length, low: quantile(v, 0.25), mid: quantile(v, 0.5), high: quantile(v, 0.75) };
 }
 
+/** Quante volte le visite di ogni gioco superano quelle tipiche degli altri successi della sua età, o null se sono troppo pochi. Come `bench` senza il gioco stesso, ma ordina una volta sola. */
+export function paces(games: readonly Start[], hits: readonly Start[]): (number | null)[] {
+  const sorted = [...hits].sort((a, b) => a.visits - b.visits);
+  return games.map((g) => {
+    const low = g.age / AGE_BAND, high = g.age * AGE_BAND, v: number[] = [];
+    for (const x of sorted) if (x.age >= low && x.age <= high && x.id !== g.id) v.push(x.visits);
+    return v.length < MIN_PEERS ? null : g.visits / quantile(v, 0.5);
+  });
+}
+
 /** Un punto al giorno, dal primo giorno con abbastanza giochi. */
 export function benchCurve(hits: readonly Start[]): ({ day: number } & Bench)[] {
   return Array.from({ length: LAUNCH_DAYS }, (_, i) => i + 1).flatMap((day) => { const b = bench(hits, day); return b ? [{ day, ...b }] : []; });

@@ -40,7 +40,7 @@ export function fmtAgo(iso: string | null, now = Date.now()): string {
 }
 export function fmtSpan(sec: number): string {
   const d = sec / 86_400;
-  if (d < 1) return `${Math.max(1, Math.round(sec / 3600))}h`;
+  if (d < 1) return `${Math.max(1, Math.floor(sec / 3600))}h`;
   if (d < 60) return `${Math.floor(d)}d`;
   if (d < 730) return `${Math.floor(d / 30.4)} mo`;
   return `${Math.floor(d / 365)} yr`;

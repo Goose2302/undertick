@@ -80,6 +80,9 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(await ids({ q: "https://www.roblox.com/it/games/30/Gioco" })).toEqual([3]); expect(await ids({ q: "https://www.roblox.com/games/31" })).toEqual([]);
     for (const sort of ["delta", "visits", "revenue", "rating", "age", "updated", "name"]) for (const tf of ["7d", "30d", "6m", "12m", "ALL"]) expect((await ids({ sort, tf, like: 50, age: "old", upd: "stale", fmt: "m", genre: "RPG" })).length).toBe(4);
     const o = await overview(db);
+    const importing = async (key: string, done: number) => { await db.query("INSERT INTO worker_state (key, value, at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [key, JSON.stringify({ at: 1, done, total: 10 })]); return (await overview(db)).seed; };
+    expect(o.seed).toBeNull(); expect(await importing("seed", 4)).toEqual({ done: 4, total: 10, first: true }); expect(await importing("seed", 10)).toBeNull();
+    expect(await importing("extra", 3)).toEqual({ done: 3, total: 10, first: false }); expect(await importing("extra", 10)).toBeNull(); await db.query("DELETE FROM worker_state WHERE key IN ('seed','extra')");
     expect(o.tiers.zero.games).toBe(1); expect(o.pending).toBe(1); expect(o.ccu).toBe(17_040);
   });
   it("marca dormiente e morto solo con abbastanza storico", async () => {
@@ -255,6 +258,19 @@ describe.each(targets)("ingest e query su %s", (_n, opts) => {
     expect(after.earned!.day).toBeCloseTo(earningAtRank(1) + (earningAtRank(3) - earningAtRank(1)) / 9, 4);
     expect(after.earned!.mid / before.earned!.mid).toBeGreaterThan(0.9); expect(after.earned!.mid).toBeLessThan(before.earned!.mid);
     await rank([3]); await db.query("DELETE FROM universes WHERE universe_id IN (901,902,903)");
+  });
+  it("dopo una pausa la media del guadagno aspetta la classifica nuova", async () => {
+    const games = [911, 912], DAYS = 9, t0 = now - DAYS * DAY;
+    const rank = (ids: number[], at: number) => saveCharts(db, [{ id: "top-earning", name: "Top Earning", ids }], new Date(at));
+    const read = (at: number, v: number) => ingestBatch(db, games, games.map((id) => snap(id, 5000, { visits: v })), new Date(at));
+    const day = async () => (await gameDetail(db, 911, "24h"))!.game.earned!.day!;
+    await enqueueUniverses(db, games, "manual"); await read(t0, 1_000_000); await rank(games, t0);
+    expect(await day()).toBeCloseTo(earningAtRank(1), 4);
+    await read(now, 9_000_000); // Undertick si riapre: le letture arrivano prima della classifica
+    expect(await day()).toBeCloseTo(earningAtRank(1), 4);
+    await rank([912, 911], now);
+    expect(await day()).toBeCloseTo((earningAtRank(1) + earningAtRank(2)) / 2, 4); // 7 giorni la prima, 7 la nuova
+    await rank([3], now); await db.query("DELETE FROM universes WHERE universe_id IN (911,912)");
   });
   it("tiene il picco più alto con la sua ora e lo distingue da quello pubblicato da altri", async () => {
     const get = async (id: number) => (await gameDetail(db, id, "24h"))!.game;

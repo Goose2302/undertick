@@ -5,10 +5,10 @@ import { X } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtAge, fmtCompact, fmtInt } from "@/lib/format";
-import { AGE_BAND, bench, benchCurve, HIT_PLAYERS, launchAge, LAUNCH_DAYS, MIN_PEERS, standing, stepOf, verdict, VISIT_STEPS, visitsAt } from "@/lib/launch";
+import { AGE_BAND, benchCurve, HIT_PLAYERS, launchAge, LAUNCH_DAYS, MIN_PEERS, paces, standing, stepOf, verdict, VISIT_STEPS, visitsAt } from "@/lib/launch";
 import { sound } from "@/lib/sound";
 import { FROM_ZERO, STARTED_VISITS } from "@/lib/success";
 import type { ExplorerRow, Launches as Data, LaunchHit } from "@/lib/types";
@@ -21,9 +21,11 @@ const SHOWN = 20, PERIODS = [[LAUNCH_DAYS, "90 days"], [30, "30 days"], [14, "14
 const days = (v: number) => { const n = Math.max(1, Math.round(v)); return `${n} ${n === 1 ? "day" : "days"}`; };
 const times = (v: number) => `${v >= 9.95 ? fmtInt(v) : v.toFixed(1)}×`;
 
+const go = (next: number | null) => window.history.replaceState(null, "", next ? `/launches?game=${next}` : "/launches");
+const check = (id: number) => { sound.play("star"); go(id); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+
 export function Launches() {
   const asked = useSearchParams().get("game") ?? "", id = /^\d{1,15}$/.test(asked) ? Number(asked) : null;
-  const go = (next: number | null) => window.history.replaceState(null, "", next ? `/launches?game=${next}` : "/launches");
   const [own, setOwn] = useState({ day: 14, step: 50 }), [period, setPeriod] = useState<number>(LAUNCH_DAYS), [genre, setGenre] = useState(""), [all, setAll] = useState(false);
   const q = useQuery({ queryKey: ["launches"], queryFn: () => api<Data>("/api/launches"), refetchInterval: 300_000 });
   const one = useQuery({ queryKey: ["rows", "launch", id], enabled: id !== null, queryFn: () => api<{ rows: ExplorerRow[] }>(`/api/rows?ids=${id}`), refetchInterval: 60_000 });
@@ -35,7 +37,7 @@ export function Launches() {
   const young = useMemo(() => (hits ?? []).filter((g) => g.age <= LAUNCH_DAYS), [hits]);
   const s = useMemo(() => (q.data ? standing(q.data.hits, q.data.rest, day, visits, picked ? game!.id : undefined) : null), [q.data, day, visits, picked ? game!.id : 0]); // eslint-disable-line react-hooks/exhaustive-deps
   // Il ritmo di ogni gioco è rispetto agli altri successi della sua età. I nati da pochissimi giorni non hanno abbastanza compagni e vanno in fondo.
-  const ranked = useMemo(() => young.map((g) => { const b = bench((hits ?? []).filter((x) => x.id !== g.id), g.age); return { g, pace: b && g.visits / b.mid }; }).sort((a, b) => (b.pace ?? -1) - (a.pace ?? -1) || b.g.visits - a.g.visits), [young, hits]);
+  const ranked = useMemo(() => { const pace = paces(young, hits ?? []); return young.map((g, i) => ({ g, pace: pace[i]! })).sort((a, b) => (b.pace ?? -1) - (a.pace ?? -1) || b.g.visits - a.g.visits); }, [young, hits]);
   const genres = useMemo(() => [...young.reduce((m, g) => (g.genre && g.genre !== "All" ? m.set(g.genre, (m.get(g.genre) ?? 0) + 1) : m), new Map<string, number>())].sort((a, b) => b[1] - a[1]), [young]);
   const list = ranked.filter(({ g }) => g.age <= period && (!genre || g.genre === genre)), dots = useMemo(() => (genre ? young.filter((g) => g.genre === genre) : young), [young, genre]);
   const slider = (label: string, value: string, v: number, min: number, max: number, set: (v: number) => void) => (
@@ -67,7 +69,7 @@ export function Launches() {
           <div className="flex flex-wrap gap-3"><div className="seg" role="group" aria-label="Created in the last">{PERIODS.map(([k, l], i) => <button key={k} type="button" aria-pressed={period === k} onClick={() => { sound.play("step", i); setPeriod(k); setAll(false); }}>{l}</button>)}</div>
             <select aria-label="Genre" className="ctl max-w-52" value={genre} onChange={(e) => { sound.play("open"); setGenre(e.target.value); setAll(false); }}><option value="">All genres</option>{genres.map(([g, n]) => <option key={g} value={g}>{g} ({n})</option>)}</select></div></div>
           {list.length ? <table className="data border-t border-line"><thead><tr><th className="hidden w-10 text-left sm:table-cell">#</th><th className="text-left">Game</th><th className="hidden text-right sm:table-cell">Age</th><th className="hidden text-right sm:table-cell">Total visits</th><th className="hidden text-right md:table-cell">Players now</th><th className="text-right">Pace</th><th className="hidden sm:table-cell"><span className="sr-only">Check and watch</span></th></tr></thead>
-            <tbody>{list.slice(0, all ? undefined : SHOWN).map(({ g, pace }, i) => <Row key={g.id} g={g} pace={pace} pos={i + 1} check={() => { sound.play("star"); go(g.id); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }} />)}</tbody></table> : <p className="border-t border-line p-5 text-soft">No {genre} game this new has {fmtInt(HIT_PLAYERS)}+ players now.</p>}
+            <tbody>{list.slice(0, all ? undefined : SHOWN).map(({ g, pace }, i) => <Row key={g.id} g={g} pace={pace} pos={i + 1} />)}</tbody></table> : <p className="border-t border-line p-5 text-soft">No {genre} game this new has {fmtInt(HIT_PLAYERS)}+ players now.</p>}
           {list.length > SHOWN && <button type="button" className="w-full border-t border-line p-3 text-[13px] text-soft hover:text-ink" onClick={() => { sound.play("open"); setAll(!all); }}>{all ? "Show fewer" : `Show all ${fmtInt(list.length)} games`}</button>}</section>
         <details className="panel p-5"><summary className="cursor-pointer font-semibold">How to read this</summary><div className="mt-3 max-w-3xl space-y-3 text-soft"><p>Visits, players and dates are real readings from Roblox. Every game counts once, at its age when we last read it. This is a picture of today, not a prediction: many visits do not cause success, they come together with it.</p>
           <p>We call a hit a game with {fmtInt(HIT_PLAYERS)}+ players now. Hits are rare: only about 1 in {FROM_ZERO.oneIn} new games that reach {FROM_ZERO.visits} visits gets there, as measured on {FROM_ZERO.on}. Games that were big and already emptied are not in the dots.</p>
@@ -77,12 +79,13 @@ export function Launches() {
   );
 }
 
-function Row({ g, pace, pos, check }: { g: LaunchHit; pace: number | null; pos: number; check: () => void }) {
+/** In memoria: muovere un cursore non deve ridisegnare la lista. */
+const Row = memo(function Row({ g, pace, pos }: { g: LaunchHit; pace: number | null; pos: number }) {
   return (
     <motion.tr layout="position" transition={{ type: "spring", stiffness: 300, damping: 34 }} className="relative"><td className="num hidden text-soft sm:table-cell">{pos}</td>
       <td className="w-full max-w-0"><div className="flex items-center gap-3"><GameIcon g={g} size={40} /><div className="min-w-0"><Link href={`/games/${g.id}`} className="block truncate font-medium after:absolute after:inset-0" onClick={() => sound.play("select")}>{g.name}</Link><span className="block truncate text-[13px] text-soft"><span className="sm:hidden">{days(g.age)}, {fmtCompact(g.visits)} visits</span><span className="hidden sm:inline">{g.sub ?? (g.genre === "All" ? null : g.genre) ?? "No genre"}</span></span></div></div></td>
       <td className="num hidden text-right whitespace-nowrap sm:table-cell">{days(g.age)}</td><td className="num hidden text-right sm:table-cell">{fmtCompact(g.visits)}</td><td className="hidden text-right font-semibold md:table-cell"><Playing g={g} /></td>
       <td className="num text-right font-semibold whitespace-nowrap">{pace === null ? <span className="text-[13px] font-normal text-soft" title={`Fewer than ${MIN_PEERS} hits this young to compare with`}>Too new</span> : times(pace)}</td>
-      <td className="hidden sm:table-cell"><span className="relative z-10 flex items-center justify-end gap-2"><button type="button" className="ctl !min-h-8 text-[13px]" aria-label={`Check ${g.name} on the chart`} onClick={check}>Check</button><StarButton g={g} /></span></td></motion.tr>
+      <td className="hidden sm:table-cell"><span className="relative z-10 flex items-center justify-end gap-2"><button type="button" className="ctl !min-h-8 text-[13px]" aria-label={`Check ${g.name} on the chart`} onClick={() => check(g.id)}>Check</button><StarButton g={g} /></span></td></motion.tr>
   );
-}
+});

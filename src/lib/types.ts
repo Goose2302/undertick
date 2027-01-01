@@ -107,7 +107,7 @@ export interface Overview {
   dormant: number; dead: number; games: number; ccu: number; pending: number; visitsDay: number; creators: number;
   lastSyncAt: string | null;
   source: { ok: boolean; message: string; at: string } | null;
-  seed: { done: number; total: number } | null; // presente solo durante la prima importazione
+  seed: { done: number; total: number; first: boolean } | null; // presente solo mentre si importano giochi: il catalogo di partenza (first) o quelli aggiunti dopo
   genres: { name: string; games: number; ccu: number; rev: number }[];
   market: { t: number; ccu: number; games: number }[];
 }

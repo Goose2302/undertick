@@ -249,6 +249,8 @@ export async function applyEarningOrder(q: Queryable): Promise<void> {
   await refreshRevenue(q, touched.map((r) => Number(r.universe_id)));
 }
 
+/** La classifica si legge ogni dieci minuti. Se una lettura la supera di più di un'ora, Undertick era chiuso e quella nuova sta per arrivare. */
+const CHART_LATE = 3_600_000;
 export async function refreshRevenue(q: Queryable, ids: number[]): Promise<void> {
   const rows = await q.query<{ universe_id: number; playing: number | null; avg24: number | null; visits_day: number | null; visits_basis: Basis | null; median: number | null; genre: string | null; genre_l2: string | null; earn_mid: number | null; visits: number | null; created_at: string | null; pace: number | null; last_sync_at: string | null; earned_day: number | null; earned_days: number | null; earned_day_at: string | null }>(
     `SELECT s.universe_id, s.playing, s.avg24, s.visits_day, s.visits_basis, p.median, u.genre, u.genre_l2, s.earn_mid, s.visits, u.created_at, w.pace, s.last_sync_at, s.earned_day, s.earned_days, s.earned_day_at
@@ -260,6 +262,7 @@ export async function refreshRevenue(q: Queryable, ids: number[]): Promise<void>
      ) w ON true
      WHERE s.universe_id IN (SELECT x::bigint FROM jsonb_array_elements_text($1::jsonb) x)`, [JSON.stringify(ids)]);
   const cap = (await q.query<{ value: { cap: number | null } }>("SELECT value FROM worker_state WHERE key='earning_cap'"))[0]?.value.cap ?? null;
+  const chartAt = (await q.query<{ at: string }>("SELECT at FROM chart_lists WHERE sort_id='top-earning'"))[0]?.at;
   const out = rows.map((r) => {
     const measured = (r.visits_basis ?? 0) > 0 && r.visits_day !== null;
     const ccu = r.avg24 ?? r.playing;
@@ -270,7 +273,9 @@ export async function refreshRevenue(q: Queryable, ids: number[]): Promise<void>
     const k = !e || e.mid <= 0 ? 1 : ranked ? Number(r.earn_mid) / e.mid : cap === null ? 1 : underCap(e.mid, cap) / e.mid;
     const pace = r.pace === null ? visitsDay : Number(r.pace);
     // Una stima dedotta dai soli giocatori non entra nella media: resterebbe a pesare anche dopo la misura vera.
-    const now = e && e.mid * k, sure = now !== null && r.last_sync_at !== null && (ranked || measured), had = r.earned_day !== null && r.earned_days !== null && r.earned_day_at !== null;
+    // Nemmeno una stima fatta con la classifica di giorni fa: dopo una pausa la prima lettura pesa fino a 7 giorni, e deve usare quella nuova.
+    const late = chartAt !== undefined && r.last_sync_at !== null && new Date(r.last_sync_at).getTime() - new Date(chartAt).getTime() > CHART_LATE;
+    const now = e && e.mid * k, sure = now !== null && r.last_sync_at !== null && !late && (ranked || measured), had = r.earned_day !== null && r.earned_days !== null && r.earned_day_at !== null;
     const prev = had ? { usd: Number(r.earned_day), days: Number(r.earned_days) } : null;
     const avg = sure ? averageDay(prev, now, had ? (new Date(r.last_sync_at!).getTime() - new Date(r.earned_day_at!).getTime()) / 86_400_000 : 0) : prev;
     const all = earnedSinceRelease({ visits: r.visits === null ? null : Number(r.visits), visitsDay: pace, ageDays: ageInDays(r.created_at), day: avg?.usd ?? now, ranked, passMedian: r.median, genre: r.genre, sub: r.genre_l2 });

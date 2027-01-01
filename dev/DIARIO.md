@@ -13,6 +13,9 @@
 - Compare, Launches e scheda creator: Invio premuto prima dei risultati non va più perso, e se nessun gioco corrisponde lo si legge. In Compare e Live, sul telefono, i nomi dei giochi vanno su due righe.
 - Genres: nel grafico non compaiono più i generi con meno di 10 giochi attivi, che segnavano 0% per uno o due giochi.
 - My Games: quando si collega una chiave, trova di nuovo tutti i gruppi di cui si è proprietari. Roblox ha cambiato i ranghi dei gruppi e alcuni venivano saltati. Chi ha già collegato la chiave e non vede i giochi di un gruppo può collegarla di nuovo.
+- All earned: dopo giorni a sito chiuso, e al primo avvio, il totale contava la classifica vecchia come se fosse di oggi (Anime Pixel Legends: 2,2 milioni di dollari invece di 1,4; Blox Fruits: 231 milioni invece di 369). Ora aspetta la classifica nuova. Chi ha già un totale sbagliato lo vede correggersi da solo in qualche settimana.
+- Genres: anche nella tabella niente quote per i generi con meno di 10 giochi attivi, che segnavano 0% e 100%.
+- Launches: i cursori rispondono più in fretta. Al primo avvio, e quando arrivano giochi nuovi con un aggiornamento, il sito dice che li sta caricando invece di "Data is out of date". Un aggiornamento di quasi un giorno fa non è più scritto "24h ago".
 
 ## Idee
 
@@ -52,7 +55,9 @@
 - Al primo avvio la media dei successi in Names passa dal 15% all'11% in cinque minuti, mentre arrivano le letture nuove: stesso limite di Launches qui sopra.
 - Names: i successi sono i giochi sopra 1.000 giocatori all'ultima lettura, come in Launches, quindi le percentuali cambiano un po' con l'ora. Una parola si colora solo con uno scarto netto (`against` in `src/lib/names.ts`).
 - Vuoti nei grafici: la soglia sta in `src/lib/gaps.ts` e si adatta al ritmo di lettura del gioco. Se cambia la frequenza in `planner.ts` va rivista.
-- `/api/charts` manda circa 500 KB per una classifica sola (misurato il 30 dicembre 2026): da alleggerire.
+- `/api/charts` manda circa 500 KB solo per la classifica intera; la pagina parte da 50 giochi (misurato il 1 gennaio 2027).
+- Media del guadagno (`earned_day`): una lettura entra solo se la classifica in `chart_lists` non è più vecchia di un'ora rispetto a lei (`CHART_LATE` in `ingest.ts`). Se le classifiche di Roblox smettessero di rispondere, la media resterebbe ferma.
+- Launches: a ogni passo del cursore il tempo che resta è quasi tutto disegno del grafico (1.200 punti e l'onda del proprio gioco).
 - Letture pesanti uguali per tutti (`home`, `overview`, `launches`, `lifespan`): passano da `remember` in `src/server/api.ts`, che le tiene da 10 a 60 secondi. Ancora da alleggerire: `/api/launches` manda circa 500 KB, `/api/home` impiega circa mezzo secondo la prima volta (misurato il 29 dicembre 2026).
 - Eventi, controllo del 31 dicembre 2026. Tutte le API pubbliche che usiamo rispondono come prima, tranne i ranghi dei gruppi (corretto: il proprietario si legge da `groups.roblox.com/v2/groups`, mai dal rango 255; devforum.roblox.com/t/4861700). Cose da sapere:
   - Dal 12 gennaio 2027 i game pass non portano più il campo `creator`: non lo usiamo, non aggiungerlo. Dal 21 gennaio `ProductId` vale 0 per pass e oggetti in `GetProductInfoAsync`: riguarda Luau, non noi. Fonti: devforum.roblox.com/t/62889/129 e /t/5027794

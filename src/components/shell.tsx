@@ -37,7 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Palette />
           <span className="ml-auto lg:hidden"><SoundControl compact /></span>
         </header>
-        {data?.seed && <p role="status" className="num border-b border-line bg-raise px-4 py-2 lg:px-7">Preparing the catalog: {fmtInt(data.seed.done)} of {fmtInt(data.seed.total)} games. This only happens on the first start.</p>}
+        {data?.seed && <p role="status" className="num border-b border-line bg-raise px-4 py-2 lg:px-7">{data.seed.first ? "Preparing the catalog" : "Adding new games"}: {fmtInt(data.seed.done)} of {fmtInt(data.seed.total)}. {data.seed.first ? "This only happens on the first start." : "New readings start right after."}</p>}
         {data?.source && !data.source.ok && !data.seed && <p role="status" className="border-b border-line bg-raise px-4 py-2 lg:px-7"><b className="font-semibold">Roblox is not responding.</b> You are seeing the last saved values, and we keep trying. Details: {data.source.message}</p>}
         {children}
         <footer className="px-4 py-6 text-[13px] text-soft lg:px-7">Players, visits and prices come from public Roblox APIs. Revenue is always an estimate: Roblox does not publish what individual games earn. Undertick is not affiliated with Roblox Corporation.</footer>
@@ -61,7 +61,7 @@ function Freshness() {
   const now = useNow(), status = useLive((s) => s.status), lastAt = useLive((s) => s.lastAt);
   const last = Math.max(lastAt ?? 0, data?.lastSyncAt ? Date.parse(data.lastSyncAt) : 0);
   const late = now !== null && last > 0 && now - last > 5 * 60_000;
-  const label = status === "lost" ? "Connection lost" : status === "connecting" ? "Connecting" : !last ? "Waiting for first data" : late ? "Data is out of date" : "Live";
+  const label = status === "lost" ? "Connection lost" : status === "connecting" ? "Connecting" : data?.seed ? (data.seed.first ? "Preparing the catalog" : "Adding new games") : !last ? "Waiting for first data" : late ? "Data is out of date" : "Live";
   const ok = status === "open" && last > 0 && !late;
   return (
     <p className="flex items-start gap-2.5"><span className={`mt-1.5 size-2 shrink-0 rounded-full ${ok ? "live-dot bg-up" : "bg-warn"}`} />
