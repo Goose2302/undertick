@@ -16,6 +16,7 @@
 - All earned: dopo giorni a sito chiuso, e al primo avvio, il totale contava la classifica vecchia come se fosse di oggi (Anime Pixel Legends: 2,2 milioni di dollari invece di 1,4; Blox Fruits: 231 milioni invece di 369). Ora aspetta la classifica nuova. Chi ha già un totale sbagliato lo vede correggersi da solo in qualche settimana.
 - Genres: anche nella tabella niente quote per i generi con meno di 10 giochi attivi, che segnavano 0% e 100%.
 - Launches: i cursori rispondono più in fretta. Al primo avvio, e quando arrivano giochi nuovi con un aggiornamento, il sito dice che li sta caricando invece di "Data is out of date". Un aggiornamento di quasi un giorno fa non è più scritto "24h ago".
+- Sicurezza: all'avvio la finestra avvisa se il PC ha una versione di Node.js 26 con una falla critica (fino alla 26.15.0) e dice dove scaricare quella corretta.
 
 ## Idee
 
@@ -64,6 +65,10 @@
   - Roblox chiede l'accesso per sempre più API (amici, presenza, preferiti dall'8 gennaio, inventario dal 15 gennaio). Nessuna è nostra. Se toccasse a `games.roblox.com`, la raccolta si fermerebbe: ricontrollare quell'elenco ogni giovedì.
   - Giftsplosion finisce il 31 dicembre alle 18 ora italiana, scatole apribili fino al 1 gennaio alle 18 (orari da outputlag.com, non da Roblox). Nei primi giorni di gennaio un calo dei giochi partner può venire da lì e non dal gioco.
   - Dopo il riassunto del 18 dicembre non ho trovato altri annunci ufficiali; l'elenco aggiornato del DevForum non era leggibile. Da riguardare il 7 gennaio.
+- Sicurezza, controllo del 1 gennaio 2027. Corretto: avviso per Node.js 26 prima della 26.15.1 (`scripts/node.mjs`, CVE-2026-143945 in `JSON.parse`; la 22 e la 24 non sono toccate; nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability). Il resto è a posto:
+  - `npm audit` senza falle su `dev` e sulla 0.13.0 pubblicata; Next.js è alla 16.5.3, dopo le correzioni di dicembre (16.5.2).
+  - Nessuna chiave, email personale o percorso del PC trovati nei file e nella cronologia dei rami. Il pacchetto pubblicato corrisponde alla sua impronta in `latest.json`.
+  - Chiavi Open Cloud cifrate e cancellate alla scadenza; scritture locali solo dallo stesso sito e da un indirizzo locale.
 
 ## Scartate da Andrea
 

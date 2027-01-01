@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { nodeWarning } from "./node.mjs";
 import { confirm, pending, recover, rollback, update } from "./update.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -69,5 +70,7 @@ try {
   ready = true; confirm();
   say(`Undertick is ready: ${url}`);
   say("Keep this window open: data collection runs as long as it stays open. Close it to stop everything.");
+  const old = nodeWarning(process.versions.node); // per ultimo, così resta in vista
+  if (old) say(old);
   if (!quiet) open(url);
 } catch (e) { undo(); say(`Undertick could not start: ${e.message}`); process.exit(1); }
