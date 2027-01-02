@@ -16,6 +16,8 @@
 - All earned: dopo giorni a sito chiuso, e al primo avvio, il totale contava la classifica vecchia come se fosse di oggi (Anime Pixel Legends: 2,2 milioni di dollari invece di 1,4; Blox Fruits: 231 milioni invece di 369). Ora aspetta la classifica nuova. Chi ha già un totale sbagliato lo vede correggersi da solo in qualche settimana.
 - Genres: anche nella tabella niente quote per i generi con meno di 10 giochi attivi, che segnavano 0% e 100%.
 - Launches: i cursori rispondono più in fretta. Al primo avvio, e quando arrivano giochi nuovi con un aggiornamento, il sito dice che li sta caricando invece di "Data is out of date". Un aggiornamento di quasi un giorno fa non è più scritto "24h ago".
+- Live: appena aperto il sito, "Latest moves" mostrava come successi un secondo fa cambi rispetto a giorni prima (Shinobi Origins: -84%). Ora ci finiscono solo i cambi fra due letture vicine, e i nomi dei giochi stanno su due righe invece di essere tagliati.
+- Watchlist: se il numero di partenza di un avviso ha più di un'ora, l'avviso dice di quando è ("from 1,000 9d ago to 500"). Prima sembrava un calo improvviso anche dopo giorni a sito chiuso.
 - Sicurezza: all'avvio la finestra avvisa se il PC ha una versione di Node.js 26 con una falla critica (fino alla 26.15.0) e dice dove scaricare quella corretta.
 
 ## Idee
@@ -49,6 +51,8 @@
 - Live: Roblox pubblica un numero nuovo di giocatori ogni 1-2 minuti circa, e per un po' alterna quello nuovo e quello vecchio. Noi leggiamo ogni 5 secondi e scartiamo i ritorni (`src/lib/steady.ts`). L'elenco dei server sarebbe più fine ma ammette 3 richieste al minuto. Oltre 550 giochi al minuto `/v1/games` risponde 429 anche se dichiara 300 richieste: raccolta e grafici live insieme devono starci dentro. Misurato il 24 dicembre 2026.
 - Revenue: dal 15 dicembre 2026 Roblox mostra annunci prima dell'ingresso nei giochi gratuiti (prima a pochi utenti da telefono) e dà il 70% allo sviluppatore. La nostra stima conta solo gli acquisti. Da rivedere quando escono dati pubblici: i resoconti per gli sviluppatori sono attesi a metà gennaio. Fonte: devforum.roblox.com/t/5032249
 - Dal 14 gennaio 2027 gli ID dei giochi nuovi non saranno più in ordine di creazione. Il codice non usa quell'ordine: non aggiungere funzioni che ci contano. Fonte: devforum.roblox.com/t/5038569
+- Mosse in Live: la regola sta in `src/lib/moves.ts` (due letture entro mezz'ora). Se cambia la frequenza in `planner.ts` va rivista.
+- Overview e Live al primo avvio: il totale dei giocatori somma le letture vecchie del catalogo finché non arrivano quelle nuove (2 gennaio 2027: da 20,2 a 17,7 milioni in pochi minuti), ma in Live c'è scritto "Live now".
 - L'aggiornamento automatico e i suoni non sono ancora stati provati da noi su Windows.
 - Live: quando le letture arrivano a ondate, i minuti in mezzo sono fermi.
 - Launches: i "successi" sono i giochi sopra 1.000 giocatori all'ultima lettura, quindi il confronto cambia con l'ora e, al primo avvio, mentre le letture del catalogo si aggiornano. Provato il 26 dicembre 2026: 14 giorni e 320k visite passano dal 12% all'1% in un quarto d'ora. Il 27 dicembre di nuovo: dal 12% al 2% circa al primo avvio. Da rendere più stabile, per esempio con la media dei giocatori degli ultimi giorni invece dell'ultima lettura.

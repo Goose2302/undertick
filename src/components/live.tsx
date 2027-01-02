@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtInt, fmtPct } from "@/lib/format";
 import { useLive } from "@/lib/live-store";
+import { moveBetween, type Seen } from "@/lib/moves";
 import { sound } from "@/lib/sound";
 import type { ExplorerPage, ExplorerRow } from "@/lib/types";
 import { GameIcon, LoadError } from "./bits";
@@ -20,15 +21,15 @@ const RACE = 12, KEEP = 14;
 export function Live() {
   const o = useOverview(), q = useQuery({ queryKey: ["live"], queryFn: () => api<ExplorerPage>("/api/explorer?limit=100"), placeholderData: keepPreviousData, refetchInterval: 60_000 });
   const ticks = useLive((s) => s.ticks), now = useNow();
-  const wall = useRef<HTMLElement>(null), seen = useRef(new Map<number, number>()), order = useRef("");
+  const wall = useRef<HTMLElement>(null), seen = useRef(new Map<number, Seen>()), order = useRef("");
   const [moves, setMoves] = useState<Move[]>([]), [full, setFull] = useState(false);
-  const rows = (q.data?.rows ?? []).map((g) => { const t = ticks[g.id]; return { g, n: t && t.at > Date.parse(g.lastSyncAt ?? "0") ? t.playing : g.playing ?? 0 }; }).sort((a, b) => b.n - a.n);
+  const rows = (q.data?.rows ?? []).map((g) => { const t = ticks[g.id], read = Date.parse(g.lastSyncAt ?? "") || 0; return t && t.at > read ? { g, n: t.playing, at: t.at } : { g, n: g.playing ?? 0, at: read }; }).sort((a, b) => b.n - a.n);
   useEffect(() => {
     const out: Move[] = [];
-    for (const { g, n } of rows) {
-      const old = seen.current.get(g.id);
-      if (old !== undefined && old !== n) out.push({ key: `${g.id}:${Date.now()}`, g, from: old, to: n, at: Date.now() });
-      seen.current.set(g.id, n);
+    for (const { g, n, at } of rows) {
+      const move = moveBetween(seen.current.get(g.id), { n, at });
+      if (move) out.push({ key: `${g.id}:${at}`, g, ...move, at: Date.now() });
+      seen.current.set(g.id, { n, at });
     }
     const top = rows.slice(0, RACE).map((r) => r.g.id).join();
     if (order.current && top !== order.current) sound.play("select"); else if (out.length) sound.play("tick");
@@ -63,9 +64,9 @@ export function Live() {
             {!moves.length && <p className="mt-2 text-soft">Waiting for the next readings. The biggest games are read about every 5 minutes.</p>}
             <ul className="mt-3"><AnimatePresence initial={false} mode="popLayout">{moves.map((m) => { const up = m.to > m.from; return (
               <motion.li key={m.key} layout initial={{ opacity: 0, x: 40, backgroundColor: up ? "rgba(69,208,147,.22)" : "rgba(255,122,128,.22)" }} animate={{ opacity: 1, x: 0, backgroundColor: "rgba(0,0,0,0)" }} exit={{ opacity: 0 }} transition={{ duration: 0.45, backgroundColor: { duration: 2.2 } }} className="rounded-lg">
-                <Link href={`/games/${m.g.id}`} className="flex items-center gap-3 px-1.5 py-2 hover:text-accent"><GameIcon g={m.g} size={30} /><span className="min-w-0 flex-1"><span className="block truncate">{m.g.name}</span><span className="num block text-[13px] text-soft">{fmtInt(m.to)}{now ? `, ${Math.max(0, Math.round((now - m.at) / 1000))}s ago` : ""}</span></span>
-                  <span className={`num inline-flex items-center gap-1 whitespace-nowrap font-medium ${up ? "text-up" : "text-down"}`}>{up ? <ArrowUp className="size-3.5" aria-label="up" /> : <ArrowDown className="size-3.5" aria-label="down" />}{fmtInt(Math.abs(m.to - m.from))}<span className="text-[13px] text-soft">{fmtPct((m.to / (m.from || 1) - 1) * 100)}</span></span></Link></motion.li>); })}</AnimatePresence></ul>
-            {day.length > 0 && <><h3 className="mt-4 border-t border-line pt-4 font-semibold">Biggest changes</h3><p className="text-[13px] text-soft">Over 24 hours, or since the first reading.</p><ul className="mt-2">{day.map(({ g, n }) => <li key={g.id}><Link href={`/games/${g.id}`} className="flex items-center gap-3 px-1.5 py-2 hover:text-accent"><GameIcon g={g} size={30} /><span className="min-w-0 flex-1"><span className="block truncate">{g.name}</span><span className="num block text-[13px] text-soft">{fmtInt(n)}</span></span><span className={`num font-medium ${g.delta! >= 0 ? "text-up" : "text-down"}`}>{fmtPct(g.delta)}</span></Link></li>)}</ul></>}
+                <Link href={`/games/${m.g.id}`} className="flex items-center gap-3 px-1.5 py-2 hover:text-accent"><GameIcon g={m.g} size={30} /><span className="min-w-0 flex-1"><span className="line-clamp-2 leading-snug">{m.g.name}</span><span className="num block text-[13px] text-soft">{fmtInt(m.to)}{now ? `, ${Math.max(0, Math.round((now - m.at) / 1000))}s ago` : ""}</span></span>
+                  <span className={`num whitespace-nowrap text-right font-medium ${up ? "text-up" : "text-down"}`}><span className="inline-flex items-center gap-1">{up ? <ArrowUp className="size-3.5" aria-label="up" /> : <ArrowDown className="size-3.5" aria-label="down" />}{fmtInt(Math.abs(m.to - m.from))}</span><span className="block text-[13px] font-normal text-soft">{fmtPct((m.to / (m.from || 1) - 1) * 100)}</span></span></Link></motion.li>); })}</AnimatePresence></ul>
+            {day.length > 0 && <><h3 className="mt-4 border-t border-line pt-4 font-semibold">Biggest changes</h3><p className="text-[13px] text-soft">Over 24 hours, or since the first reading.</p><ul className="mt-2">{day.map(({ g, n }) => <li key={g.id}><Link href={`/games/${g.id}`} className="flex items-center gap-3 px-1.5 py-2 hover:text-accent"><GameIcon g={g} size={30} /><span className="min-w-0 flex-1"><span className="line-clamp-2 leading-snug">{g.name}</span><span className="num block text-[13px] text-soft">{fmtInt(n)}</span></span><span className={`num font-medium ${g.delta! >= 0 ? "text-up" : "text-down"}`}>{fmtPct(g.delta)}</span></Link></li>)}</ul></>}
           </section>
         </div>)}
     </main>
